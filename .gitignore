@@ -75,3 +75,5 @@ hs_err_pid*.log
 # Klio: the nested copy inside MediaServiceCore is unused (the build takes ./SharedModules)
 /MediaServiceCore/SharedModules/
 /klio-git-backup/
+# Klio: MediaServiceCore keeps real source code in folders named gen/
+!**/src/main/java/**/gen/
