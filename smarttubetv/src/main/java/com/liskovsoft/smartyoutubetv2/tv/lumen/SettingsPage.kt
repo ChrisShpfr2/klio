@@ -1,5 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.lumen
 
+import kotlinx.coroutines.launch
+
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -542,7 +544,13 @@ private fun LazyListScope.aboutSection() {
         val c = LocalConfig.current
         val ctx = LocalContext.current
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SettingRow("Klio", "SmartTube with the Glass Hero, Cinematic and Neon Live designs", null, onClick = {})
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            SettingRow(
+                "Klio ${KlioUpdater.currentName}",
+                KlioUpdater.status ?: if (KlioUpdater.canUpdate) "Updates itself from GitHub — OK checks now" else "Built on a computer without the update key — updates by hand",
+                null,
+                onClick = { if (KlioUpdater.ready != null) KlioUpdater.prompt = true else scope.launch { KlioUpdater.check(ctx, manual = true) }; Unit },
+            )
             SettingRow("Reset Klio's settings", "Back to how Klio came (SmartTube's own settings stay)", null, onClick = {
                 c.reset(); (ctx as? LumenActivity)?.recreate()
             })

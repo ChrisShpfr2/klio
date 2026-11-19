@@ -1,0 +1,77 @@
+# Every push to main builds Klio and publishes it as a GitHub release; Klio on each TV checks the latest release when
+# it starts (and every few hours) and offers the update.
+#
+# Secrets (Settings → Secrets and variables → Actions), set once by the repo owner:
+#   KLIO_DEBUG_KEYSTORE  the signing key, base64 (the same key the installed app was signed with, or updates fail)
+#   KLIO_UPDATE_TOKEN    a fine-grained token with read-only "Contents" access to this repo only (TVs use it to
+#                        download releases from this private repo)
+name: Klio release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: klio-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version is 3000 + the number of commits
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.KLIO_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::error::Secret KLIO_DEBUG_KEYSTORE is missing"; exit 1; fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+
+      - name: Version
+        id: v
+        run: |
+          code=$((3000 + $(git rev-list --count HEAD)))
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=1.$((code - 3000))" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          KLIO_VERSION_CODE: ${{ steps.v.outputs.code }}
+          KLIO_UPDATE_TOKEN: ${{ secrets.KLIO_UPDATE_TOKEN }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :smarttubetv:assembleStfdroidRelease --console=plain --no-daemon
+
+      - name: Collect APKs
+        run: |
+          mkdir out
+          d=smarttubetv/build/outputs/apk/stfdroid/release
+          cp $d/*_armeabi-v7a.apk out/klio-armeabi-v7a.apk
+          cp $d/*_arm64-v8a.apk out/klio-arm64-v8a.apk
+          cp $d/*_universal.apk out/klio-universal.apk
+          ls -la out
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git log -1 --format=%B | sed '/^Co-Authored-By/d' > notes.txt
+          gh release create "v${{ steps.v.outputs.code }}" out/*.apk \
+            --title "Klio ${{ steps.v.outputs.name }}" --notes-file notes.txt --target "$GITHUB_SHA" --latest

@@ -213,6 +213,8 @@ class LumenActivity : ComponentActivity() {
             val accs = LumenData.accountsSignature
             if (signed != lastSigned || accs != lastAccounts) { lastSigned = signed; lastAccounts = accs; state.refreshAll(); state.accountTick++ }
             if (LumenPrefs.design(this) != state.design) state.design = LumenPrefs.design(this)
+            // A newer Klio on GitHub? (at most every three hours; downloads it, then asks)
+            lifecycleScope.launch { KlioUpdater.check(this@LumenActivity) }
             if (state.design == Design.CLASSIC) openClassic()
         }
     }
@@ -227,6 +229,10 @@ class LumenActivity : ComponentActivity() {
         // ≡ (Menu) opens and closes the quick settings (Info / Guide too, for remotes without ≡); Back closes them first.
         if (event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_INFO || event.keyCode == KeyEvent.KEYCODE_GUIDE) {
             if (event.action == KeyEvent.ACTION_UP) state.quickOpen = !state.quickOpen
+            return true
+        }
+        if (KlioUpdater.prompt && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP) KlioUpdater.prompt = false
             return true
         }
         if (state.profilesOpen && event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -298,6 +304,7 @@ private fun LumenRootInner(state: LumenState) {
                 }
             }
             ProfileSwitcher(state.profilesOpen) { state.profilesOpen = false }
+            if (!state.welcome) UpdatePrompt()
             if (state.welcome) WelcomeScreen { state.welcome = false }
             BrightnessLayer()
             QuickSettingsPanel(state.quickOpen) { state.quickOpen = false }

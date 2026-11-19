@@ -25,6 +25,21 @@ buildscript {
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android' // Lumen TV's screens are Kotlin + Jetpack Compose
 
+def klioVersionCode = { ->
+    def env = System.getenv("KLIO_VERSION_CODE")
+    if (env) return env.toInteger()
+    try {
+        def p = ["git", "rev-list", "--count", "HEAD"].execute(null, rootProject.rootDir)
+        p.waitFor()
+        return 3000 + p.text.trim().toInteger()
+    } catch (ignored) { return 3000 }
+}()
+def klioUpdateToken = { ->
+    def env = System.getenv("KLIO_UPDATE_TOKEN")
+    if (env) return env.trim()
+    def f = new File(System.getProperty("user.home"), ".config/klio/update_token")
+    return f.exists() ? f.text.trim() : ""
+}()
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
@@ -63,8 +78,14 @@ android {
         applicationId "app.smarttube"
         minSdkVersion project.properties.minSdkVersion
         targetSdkVersion project.properties.targetSdkVersion
-        versionCode 2468
-        versionName "32.78"
+        // Klio: one number per commit (3000 + commits on main), the same on this Mac and on GitHub, so every pushed
+        // change is a newer version the TVs update to. KLIO_VERSION_CODE (GitHub Actions) wins when set.
+        versionCode klioVersionCode
+        versionName "1." + (klioVersionCode - 3000)
+        // Klio's updates come from the private GitHub repo's releases, read with a read-only token that only the
+        // GitHub build has (secret KLIO_UPDATE_TOKEN) — or ~/.config/klio/update_token on a Mac, if you made one.
+        buildConfigField "String", "KLIO_REPO", "\"ChrisShpfr2/klio\""
+        buildConfigField "String", "KLIO_UPDATE_TOKEN", "\"" + klioUpdateToken + "\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "long", "TIMESTAMP", System.currentTimeMillis() + "L"
 

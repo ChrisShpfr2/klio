@@ -120,3 +120,14 @@ so it installs beside SmartTube. Android 5.0+ (Fire OS 5 and later).
   starts with "New for you" (related to your history, channels you've never watched).
 - **Live**: only what's live now; finished streams ("Streamed…", or a live item with a length) go to "Ended".
 - **Profiles**: Settings → Profiles → Add another Google account, and per-account "Show on Who's watching?" switches.
+
+## Updates (GitHub)
+- Code: private repo `ChrisShpfr2/klio` (branch `main`; local branch `klio`, remote `klio`). Every push to main runs
+  `.github/workflows/klio-release.yml`: builds the F-Droid flavour, signs it with the same key as before (secret
+  `KLIO_DEBUG_KEYSTORE`), and publishes release `v<versionCode>` with `klio-armeabi-v7a.apk`, `klio-arm64-v8a.apk`,
+  `klio-universal.apk`.
+- Version code = 3000 + commits on main (same on the Mac and on GitHub); version name = 1.<commits>.
+- Klio (`KlioUpdater.kt`) asks GitHub for the latest release on start / return (at most every 3 h), using the read-only
+  token baked into GitHub builds (secret `KLIO_UPDATE_TOKEN`, or `~/.config/klio/update_token` for Mac builds),
+  downloads the APK for the TV's processor and offers Install now / Later. Settings → About & reset → "Klio 1.x"
+  checks by hand.
