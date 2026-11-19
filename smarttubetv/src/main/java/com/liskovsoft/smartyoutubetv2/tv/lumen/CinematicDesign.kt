@@ -144,7 +144,7 @@ private fun CineHome(list: androidx.compose.foundation.lazy.LazyListState) {
         CineTopBar(compact = false)
         Box(Modifier.weight(1f)) {
             when (s.tab) {
-                0 -> CineForYou(list)
+                0 -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(top = 8.dp)) { GalleryHome() } else CineForYou(list)
                 1 -> CineLive()
                 2 -> FeedGrid("subs", 4, CardStyle.BELOW) { LumenData.subscriptions() }
                 else -> FeedRows("playlists", CardStyle.BELOW, empty = "Sign in to see your library.") { LumenData.playlists() }
@@ -169,6 +169,7 @@ private fun CineForYou(list: androidx.compose.foundation.lazy.LazyListState) {
     LaunchedEffect(picks.size, speed) { while (picks.isNotEmpty() && speed.ms > 0) { delay(speed.ms); index = (index + 1) % picks.size } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val hero = picks.getOrNull(index)
+    val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(bottom = 60.dp)) {
         if (cfg.heroOn) item(key = "hero", contentType = "hero") {
             // Back up into the hero: the list goes all the way to the top (the tabs above stay reachable).
@@ -205,11 +206,12 @@ private fun CineForYou(list: androidx.compose.foundation.lazy.LazyListState) {
             }
         }
         // The rows from Settings → Home, in their order (Live only when someone you follow is live now).
-        var first = !cfg.heroOn
-        item(key = "filters", contentType = "filters") { FilterBar(Modifier.padding(top = 14.dp, bottom = 4.dp), onRefresh = { s.refreshRecs() }) }
+        var first = true
+        // Up from the first row goes to Refresh / Filters (not past them to the tabs).
+        item(key = "filters", contentType = "filters") { FilterBar(Modifier.padding(top = 14.dp, bottom = 4.dp), onRefresh = { s.refreshRecs() }, first = filtersFocus) }
         cfg.rowsInOrder().filter { cfg.rowOn(it) }.forEach { kind ->
             val f = first; first = false
-            item(key = "row:" + kind.name, contentType = "row") { HomeRowView(kind, home.rows.value, if (f) CineTabs.focus else null, style = CardStyle.BELOW, startPad = Space.page, initialFocus = f) }
+            item(key = "row:" + kind.name, contentType = "row") { HomeRowView(kind, home.rows.value, if (f) filtersFocus else null, style = CardStyle.BELOW, startPad = Space.page, initialFocus = f && !cfg.heroOn) }
         }
     }
 }

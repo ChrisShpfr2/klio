@@ -520,6 +520,7 @@ object LumenIcons {
     }
     val Refresh = icon("refresh") { moveTo(19.5f, 12f); arcTo(7.5f, 7.5f, 0f, true, true, 17.3f, 6.7f); moveTo(19.5f, 3.5f); lineTo(19.5f, 8f); lineTo(15f, 8f) }
     val Filter = icon("filter") { moveTo(4f, 6f); lineTo(20f, 6f); moveTo(7f, 12f); lineTo(17f, 12f); moveTo(10f, 18f); lineTo(14f, 18f) }
+    val Bluetooth = icon("bluetooth") { moveTo(7f, 7.5f); lineTo(16.5f, 16f); lineTo(12f, 20f); lineTo(12f, 4f); lineTo(16.5f, 8f); lineTo(7f, 16.5f) }
     val Plus = icon("plus") { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
     val Moon = icon("moon") { moveTo(20f, 14.5f); arcTo(8.5f, 8.5f, 0f, true, true, 9.5f, 4f); arcTo(6.5f, 6.5f, 0f, false, false, 20f, 14.5f); close() }
     val Sun = icon("sun") {

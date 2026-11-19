@@ -70,7 +70,7 @@ fun NeonDesign() {
                 NeonTopRight()
                 Box(Modifier.weight(1f)) {
                     when (s.page) {
-                        Page.HOME -> NeonHome()
+                        Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome(startPad = 0.dp) else NeonHome()
                         Page.LIVE -> NeonLive()
                         Page.SUBSCRIPTIONS -> NeonSubscriptions()
                         Page.SHORTS -> ShortsGrid()
@@ -136,6 +136,7 @@ private fun NeonHome() {
     val picks = cfg.keep(pickList.filter { !it.isShorts })
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(start = Space.page, bottom = 60.dp)) {
         if (cfg.heroOn) item { SectionLabel(pickTitle) }
         if (cfg.heroOn) item {
@@ -153,10 +154,12 @@ private fun NeonHome() {
         }
         // The rows from Settings → Home, in their order (Live only when someone you follow is live now).
         var first = !cfg.heroOn
-        item(key = "filters") { FilterBar(Modifier.padding(top = 10.dp), startPad = 0.dp, onRefresh = { s.refreshRecs() }) }
+        var firstRow = true
+        item(key = "filters") { FilterBar(Modifier.padding(top = 10.dp), startPad = 0.dp, onRefresh = { s.refreshRecs() }, first = filtersFocus) }
         cfg.rowsInOrder().filter { cfg.rowOn(it) }.forEach { kind ->
             val f = first; first = false
-            item(key = "row:" + kind.name, contentType = "row") { Box(Modifier.padding(top = 14.dp)) { HomeRowView(kind, home.rows.value, null, style = CardStyle.BELOW, startPad = 0.dp, initialFocus = f) } }
+            val f2 = firstRow; firstRow = false
+            item(key = "row:" + kind.name, contentType = "row") { Box(Modifier.padding(top = 14.dp)) { HomeRowView(kind, home.rows.value, if (f2) filtersFocus else null, style = CardStyle.BELOW, startPad = 0.dp, initialFocus = f) } }
         }
     }
 }

@@ -62,6 +62,17 @@ enum class Mood(
     SAKURA("Sakura", "Plum night, blossom pink", 0xFF120A12, 0xFF22142A, 0xFFFF9EC7, 0xFFC9A7FF, listOf(0xFF3E1A3A, 0xFF4A2246, 0xFF1C0F1E, 0xFF120A12)),
 }
 
+/** Home as rows you scroll sideways, or as one tile gallery (chosen per design). */
+enum class HomeView(override val label: String) : Choice { ROWS("Rows"), GALLERY("Gallery") }
+
+/** A mood you made: a name, the background and two accent colors (the rest is worked out from them). */
+data class CustomMood(val id: String, val name: String, val bg: Long, val a1: Long, val a2: Long) {
+    fun toJson() = org.json.JSONObject().put("id", id).put("name", name).put("bg", bg).put("a1", a1).put("a2", a2)
+    companion object {
+        fun fromJson(o: org.json.JSONObject) = CustomMood(o.getString("id"), o.optString("name", "My mood"), o.getLong("bg"), o.getLong("a1"), o.getLong("a2"))
+    }
+}
+
 /** How Home's For You is made. */
 enum class RecsMode(override val label: String) : Choice { LUMEN("Klio (YouTube + your history)"), YOUTUBE("YouTube's only") }
 
@@ -154,6 +165,36 @@ class LumenConfig(private val c: Context) {
     var recentSearches by str("recent_searches", "")
     /** Accounts left out of "Who's watching?" and the profile switcher (by e-mail or name, one per line). */
     var hiddenAccounts by str("hidden_accounts", "")
+    /** The designs whose Home is a gallery (the others show rows). */
+    var galleryDesigns by str("gallery_designs", "GALLERY")
+    /** Your own moods (JSON), and the one in use ("" = the mood above). */
+    var customMoods by str("custom_moods", "[]")
+    var customMood by str("custom_mood", "")
+    /** The mood being edited, shown live everywhere until it's saved or dropped (not saved). */
+    var previewMood by mutableStateOf<CustomMood?>(null)
+
+    fun homeView(d: Design) = if (d.name in galleryDesigns.split(',')) HomeView.GALLERY else HomeView.ROWS
+    fun setHomeView(d: Design, v: HomeView) {
+        val set = galleryDesigns.split(',').filter { it.isNotBlank() }.toMutableSet()
+        if (v == HomeView.GALLERY) set += d.name else set -= d.name
+        galleryDesigns = set.joinToString(","); save()
+    }
+    fun moods(): List<CustomMood> = runCatching {
+        val a = org.json.JSONArray(customMoods); (0 until a.length()).map { CustomMood.fromJson(a.getJSONObject(it)) }
+    }.getOrDefault(emptyList())
+    fun saveMood(m: CustomMood) {
+        val list = moods().filter { it.id != m.id } + m
+        customMoods = org.json.JSONArray().apply { list.forEach { put(it.toJson()) } }.toString(); customMood = m.id; save()
+    }
+    fun deleteMood(id: String) {
+        customMoods = org.json.JSONArray().apply { moods().filter { it.id != id }.forEach { put(it.toJson()) } }.toString()
+        if (customMood == id) customMood = ""
+        save()
+    }
+    /** The mood in use: what you're editing, else your own mood, else none (then [mood] applies). */
+    fun activeCustom(): CustomMood? = previewMood ?: customMood.takeIf { it.isNotBlank() }?.let { id -> moods().firstOrNull { it.id == id } }
+    /** The name of the mood in use. */
+    fun moodName() = activeCustom()?.name ?: mood.label
 
     // Navigation & speed
     var menuOnFocus by bool("menu_on_focus", true)
@@ -231,6 +272,7 @@ class LumenConfig(private val c: Context) {
             putBoolean("menu_on_focus", menuOnFocus); putBoolean("hd_pictures", hdPictures)
             putString("mood", mood.name); putBoolean("welcome", welcomeScreen); putString("recs", recs.name)
             putBoolean("search_hide_watched", searchHideWatched); putString("recent_searches", recentSearches); putString("hidden_accounts", hiddenAccounts)
+            putString("gallery_designs", galleryDesigns); putString("custom_moods", customMoods); putString("custom_mood", customMood)
         }.apply()
         LumenPrefs.setSidePeek(c, sidePeek)
         LumenPrefs.setGreetingName(c, name)
@@ -242,8 +284,9 @@ class LumenConfig(private val c: Context) {
 
     /** The design's theme with these settings applied (accent, corners, focus). */
     fun apply(design: LumenTheme): LumenTheme {
-        val m = mood.takeIf { it != Mood.DESIGN }
-        val base = if (m == null) design else design.copy(
+        val own = activeCustom()
+        val m = mood.takeIf { it != Mood.DESIGN && own == null }
+        val base = if (own != null) customTheme(design, own) else if (m == null) design else design.copy(
             background = Color(m.bg), surface = Color(m.surface), accent = Color(m.a1), accent2 = Color(m.a2),
             backdrop = m.backdrop.map { Color(it) },
             focusBrush = if (m == Mood.NOIR) Brush.linearGradient(listOf(Color.White, Color.White)) else Brush.linearGradient(listOf(Color(m.a1), Color(m.a2))),
@@ -265,6 +308,19 @@ class LumenConfig(private val c: Context) {
             selectedNavText = if (acc != null && acc != Accent.WHITE) Color.White else base.selectedNavText,
         )
     }
+}
+
+/** A mood you made, over a design: surfaces and the backdrop's light are worked out from its three colors. */
+fun customTheme(design: LumenTheme, m: CustomMood): LumenTheme {
+    val bg = Color(m.bg); val a1 = Color(m.a1); val a2 = Color(m.a2)
+    fun mix(a: Color, b: Color, f: Float) = Color(a.red * f + b.red * (1 - f), a.green * f + b.green * (1 - f), a.blue * f + b.blue * (1 - f), 1f)
+    val mono = a1 == Color.White || (a1.red == a1.green && a1.green == a1.blue)
+    return design.copy(
+        background = bg, surface = mix(Color.White, bg, 0.07f), accent = a1, accent2 = a2,
+        backdrop = listOf(mix(a1, bg, 0.28f), mix(a2, bg, 0.22f), mix(Color.White, bg, 0.04f), bg),
+        focusBrush = Brush.linearGradient(listOf(a1, a2)), selectedNavBg = a1,
+        selectedNavText = if (mono || (a1.red * 0.3f + a1.green * 0.59f + a1.blue * 0.11f) > 0.55f) Color(0xFF0B0A10) else Color.White,
+    )
 }
 
 val LocalConfig = staticCompositionLocalOf<LumenConfig> { error("no config") }

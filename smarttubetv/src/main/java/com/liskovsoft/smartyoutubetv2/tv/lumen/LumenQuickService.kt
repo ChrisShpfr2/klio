@@ -183,6 +183,21 @@ class LumenQuickService : AccessibilityService() {
 
     private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
+    /** Which paired device the Bluetooth row shows (◀ ▶ moves; the last stop is "Pair a new device"). */
+    private var btIndex = 0
+    private fun bluetoothItem(): Item {
+        val devs = LumenBluetooth.devices(this)
+        val stops = devs.size + 1
+        val i = btIndex.coerceIn(0, devs.size)
+        val d = devs.getOrNull(i)
+        return Item("Bluetooth", LumenIcons.Bluetooth, { d?.let { "${it.name} · ${if (it.connected) "connected" else "OK connects"}" } ?: "Pair a new device ▸" },
+            change = { dir -> btIndex = (i + dir + stops) % stops },
+            press = {
+                if (d == null) { close(); LumenBluetooth.openSettings(this) }
+                else if (LumenBluetooth.toggle(this, d).startsWith("Opened")) close()
+            })
+    }
+
     private fun items(): List<Item> = listOfNotNull(
         Item("Brightness", LumenIcons.Sun, { "${(Quick.brightness.floatValue * 100).toInt()}%" }, { Quick.brightness.floatValue }, change = { d ->
             Quick.brightness.floatValue = (Quick.brightness.floatValue + d * 0.05f).coerceIn(0.15f, 1f); wholeTv()
@@ -195,6 +210,7 @@ class LumenQuickService : AccessibilityService() {
         }, { audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }, change = { d ->
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (d > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
         }),
+        bluetoothItem(),
         Item("Play / Pause", LumenIcons.Play, { "What's playing" }, press = { media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }),
         Item("Sleep timer", LumenIcons.Moon, { if (sleepAt > 0) "${((sleepAt - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off" },
             change = { d -> cycleSleep(d) }, press = { cycleSleep(1) }),

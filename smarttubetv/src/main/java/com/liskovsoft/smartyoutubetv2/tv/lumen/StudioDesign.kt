@@ -64,7 +64,7 @@ fun StudioDesign() {
             StudioRail(rail)
             Box(Modifier.weight(1f).fillMaxHeight().leftEdge { runCatching { rail.requestFocus() } }) {
                 when (s.page) {
-                    Page.HOME -> StudioHome()
+                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(top = 24.dp)) { GalleryHome(startPad = 8.dp) } else StudioHome()
                     Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.BELOW)
                     Page.SEARCH -> SearchPage()
                     Page.SETTINGS -> SettingsPage()

@@ -69,7 +69,7 @@ fun OrbitDesign() {
             OrbitTabs(tabs)
             Box(Modifier.weight(1f).leftEdge { runCatching { tabs.requestFocus() } }) {
                 when (s.page) {
-                    Page.HOME -> OrbitHome(shelf)
+                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome() else OrbitHome(shelf)
                     Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.POSTER)
                     Page.SEARCH -> SearchPage()
                     Page.SETTINGS -> SettingsPage()
@@ -131,6 +131,7 @@ private fun OrbitHome(shelf: Video?) {
     val picks = forYouVideos()
     LaunchedEffect(picks.firstOrNull()?.videoId) { if (s.heroDefault == null) s.heroDefault = picks.firstOrNull() }
     val list = rememberLazyListState()
+    val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(Space.rowGap)) {
         if (cfg.heroOn) item(key = "shelf") {
             // The top shelf: what you're on, big.
@@ -148,10 +149,10 @@ private fun OrbitHome(shelf: Video?) {
             }
         }
         var first = true
-        item(key = "filters") { FilterBar(onRefresh = { s.refreshRecs() }) }
+        item(key = "filters") { FilterBar(onRefresh = { s.refreshRecs() }, first = filtersFocus) }
         cfg.rowsInOrder().filter { cfg.rowOn(it) }.forEach { kind ->
             val f = first; first = false
-            item(key = "row:" + kind.name) { HomeRowView(kind, home.rows.value, null, style = CardStyle.POSTER, startPad = Space.page, initialFocus = f) }
+            item(key = "row:" + kind.name) { HomeRowView(kind, home.rows.value, if (f) filtersFocus else null, style = CardStyle.POSTER, startPad = Space.page, initialFocus = f) }
         }
     }
 }

@@ -263,11 +263,128 @@ private fun LazyListScope.designSection() {
             LazyRow(contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(Design.values().toList()) { d -> DesignCard(d, s.design == d) { LumenPrefs.setDesign(ctx, d); s.design = d; if (d == Design.CLASSIC) (ctx as? LumenActivity)?.recreate() } }
             }
-            T("Each design has its own layout and logic: Glass Hero (sidebar, hero, Side Peek), Cinematic (top tabs, rotating hero), Neon Live (live first), Orbit (top shelf and floating tabs), Studio (sections and a preview). Classic is SmartTube's own.", 13.sp, LocalLumen.current.textDim, maxLines = 3, modifier = Modifier.padding(6.dp))
-            Heading("MOOD — A WHOLE PALETTE OVER ANY DESIGN")
+            T("Each design has its own layout and logic: Glass Hero (sidebar, hero, Side Peek), Cinematic (top tabs, rotating hero), Neon Live (live first), Orbit (top shelf and floating tabs), Studio (sections and a preview), Gallery (no rows). Classic is SmartTube's own.", 13.sp, LocalLumen.current.textDim, maxLines = 3, modifier = Modifier.padding(6.dp))
             val c = LocalConfig.current
+            // Every design can show Home as rows or as one gallery; remembered per design.
+            if (s.design != Design.CLASSIC) ChoiceRow("Home as", "For ${s.design.label}: rows you scroll sideways, or one tile gallery with categories on top", HomeView.values(), c.homeView(s.design)) { c.setHomeView(s.design, it) }
+            Heading("MOOD — A WHOLE PALETTE OVER ANY DESIGN")
+            var editing by remember { mutableStateOf<CustomMood?>(null) }
+            // After Save / Cancel focus goes back to "Create your own" (the editor it was in is gone).
+            val newCard = remember { androidx.compose.ui.focus.FocusRequester() }
+            val own = c.moods()
             LazyRow(contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(Mood.values().toList()) { m -> MoodCard(m, c.mood == m) { c.mood = m; c.save() } }
+                items(Mood.values().toList()) { m -> MoodCard(m, c.mood == m && c.customMood.isBlank()) { c.mood = m; c.customMood = ""; c.save() } }
+                items(own, key = { it.id }) { m -> OwnMoodCard(m, c.customMood == m.id) { c.customMood = m.id; c.save() } }
+                item(key = "new") { NewMoodCard(Modifier.focusRequester(newCard)) { editing = CustomMood("m" + System.currentTimeMillis(), "My mood ${own.size + 1}", 0xFF0B0A14, 0xFFFF2D4B, 0xFFFF8A3D).also { c.previewMood = it } } }
+            }
+            // Your mood in use: edit or delete it.
+            val inUse = own.firstOrNull { it.id == c.customMood }
+            if (inUse != null && editing == null) Row(Modifier.padding(start = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill("Edit “${inUse.name}”", false, icon = LumenIcons.Settings) { editing = inUse; c.previewMood = inUse }
+                Pill("Delete “${inUse.name}”", false) { c.deleteMood(inUse.id) }
+            }
+            editing?.let { m ->
+                MoodEditor(m, onChange = { editing = it; c.previewMood = it },
+                    onSave = { runCatching { newCard.requestFocus() }; c.saveMood(it); c.previewMood = null; editing = null },
+                    onCancel = { runCatching { newCard.requestFocus() }; c.previewMood = null; editing = null })
+            }
+        }
+    }
+}
+
+/** A mood you made, as its card. */
+@Composable
+private fun OwnMoodCard(m: CustomMood, selected: Boolean, onClick: () -> Unit) {
+    val t = LocalLumen.current
+    val th = customTheme(t, m)
+    Focusable(onClick = onClick) { f ->
+        Column(
+            Modifier.width(190.dp).focusLook(f, 18.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(th.backdrop))
+                .border(if (selected || f) 3.dp else 1.dp, if (f) SolidColor(Color.White) else if (selected) SolidColor(th.accent) else SolidColor(t.glassBorder), RoundedCornerShape(18.dp))
+                .padding(14.dp),
+        ) {
+            Row {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(th.accent)); Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(22.dp).clip(CircleShape).background(th.accent2))
+            }
+            Spacer(Modifier.height(18.dp))
+            T(m.name, 16.sp, Color.White, FontWeight.SemiBold, maxLines = 1)
+            T("Your mood", 11.sp, Color(0xCCFFFFFF))
+            if (selected) T("✓ In use", 12.sp, Color.White, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun NewMoodCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val t = LocalLumen.current
+    Focusable(modifier, onClick = onClick) { f ->
+        Column(
+            Modifier.width(190.dp).height(118.dp).focusLook(f, 18.dp).clip(RoundedCornerShape(18.dp)).background(if (f) Color(0x40FFFFFF) else Color(0x1AFFFFFF))
+                .border(if (f) 3.dp else 1.dp, if (f) SolidColor(Color.White) else SolidColor(t.glassBorder), RoundedCornerShape(18.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(LumenIcons.Plus, 28.dp, Color.White)
+            Spacer(Modifier.height(8.dp))
+            T("Create your own", 15.sp, Color.White, FontWeight.SemiBold)
+        }
+    }
+}
+
+private val MOOD_BACKGROUNDS = listOf(
+    0xFF0B0A14, 0xFF000000, 0xFF101010, 0xFF0A0708, 0xFF1C0F14, 0xFF14101C, 0xFF04101A, 0xFF0E141B,
+    0xFF0A1416, 0xFF07110C, 0xFF120A0A, 0xFF1A1206,
+)
+private val MOOD_COLORS = listOf(
+    0xFFFF2D4B, 0xFFFF8A3D, 0xFFFFC542, 0xFFF5E663, 0xFFB8F36B, 0xFF5BE38C, 0xFF2BD9B0, 0xFF22E1FF,
+    0xFF5AC8FA, 0xFF4D7CFF, 0xFF7B6CFF, 0xFFB69CFF, 0xFFFF7EB3, 0xFFFF3DCB, 0xFFFFFFFF, 0xFF9E9E9E,
+)
+
+/** Making a mood: name, background and two colors from swatches; the whole app shows it while you choose. */
+@Composable
+private fun MoodEditor(m: CustomMood, onChange: (CustomMood) -> Unit, onSave: (CustomMood) -> Unit, onCancel: () -> Unit) {
+    val t = LocalLumen.current
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(m.id) { kotlinx.coroutines.delay(100); runCatching { first.requestFocus() } }
+    // Back, or leaving Settings, drops the unsaved mood (the app goes back to the mood in use).
+    val cfg = LocalConfig.current
+    val latestCancel = androidx.compose.runtime.rememberUpdatedState(onCancel)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val back = { latestCancel.value(); true }
+        BackStack.push(back)
+        onDispose { BackStack.remove(back); cfg.previewMood = null }
+    }
+    Column(
+        Modifier.padding(4.dp).clip(RoundedCornerShape(22.dp)).background(t.surface).border(1.dp, t.glassBorder, RoundedCornerShape(22.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        T("Your mood — the whole app shows it while you choose", 15.sp, t.text, FontWeight.SemiBold)
+        TextRow("Name", null, m.name, "My mood") { onChange(m.copy(name = it.ifBlank { "My mood" })) }
+        SwatchLine("Background", MOOD_BACKGROUNDS, m.bg, first) { onChange(m.copy(bg = it)) }
+        SwatchLine("Main color", MOOD_COLORS, m.a1) { onChange(m.copy(a1 = it)) }
+        SwatchLine("Second color", MOOD_COLORS, m.a2) { onChange(m.copy(a2 = it)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pill("Save and use", true, icon = LumenIcons.Plus) { onSave(m) }
+            Pill("Cancel", false) { onCancel() }
+        }
+    }
+}
+
+@Composable
+private fun SwatchLine(title: String, colors: List<Long>, current: Long, first: androidx.compose.ui.focus.FocusRequester? = null, pick: (Long) -> Unit) {
+    val t = LocalLumen.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        T(title, 14.sp, t.textDim, FontWeight.SemiBold, modifier = Modifier.width(120.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp)) {
+            items(colors) { col ->
+                val sel = col == current
+                Focusable(if (sel && first != null) Modifier.focusRequester(first) else Modifier, onClick = { pick(col) }) { f ->
+                    Box(
+                        Modifier.size(if (f) 38.dp else 32.dp).clip(CircleShape).background(Color(col))
+                            .border(if (sel || f) 3.dp else 1.dp, if (f) SolidColor(Color.White) else if (sel) SolidColor(t.accent) else SolidColor(Color(0x55FFFFFF)), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (sel) T("✓", 14.sp, if (col == 0xFFFFFFFF || col == 0xFFF5E663) Color.Black else Color.White, FontWeight.Bold) }
+                }
             }
         }
     }

@@ -131,3 +131,14 @@ so it installs beside SmartTube. Android 5.0+ (Fire OS 5 and later).
   token baked into GitHub builds (secret `KLIO_UPDATE_TOKEN`, or `~/.config/klio/update_token` for Mac builds),
   downloads the APK for the TV's processor and offers Install now / Later. Settings → About & reset → "Klio 1.x"
   checks by hand.
+
+## Added (Bluetooth / filters / home view / moods)
+- **Bluetooth** in both quick-settings panels (`LumenBluetooth.kt`): paired devices with their state; OK connects /
+  disconnects (Android's non-public profile connect; falls back to Fire TV's "Controllers & Bluetooth Devices");
+  "Pair a new device" opens that screen. Input devices (remotes) are never disconnected from here.
+- **Filters** collapsed to Refresh + one "Filters" button; the panel has Type, Length (to over 1 h), Released
+  (24 h / week / month / year / over a year), Order (recommended / newest / oldest / most viewed), Watched.
+- **Home as Rows / Gallery per design** (Settings → Design & mood → Home as), `LumenConfig.galleryDesigns`.
+  The Gallery's category tabs leave out Subscriptions (it's in the top bar).
+- **Your own moods**: Settings → Design & mood → Create your own (name, background, two colors from swatches, live
+  preview); stored as JSON in `custom_moods`; the ≡ panel's Mood tile cycles through them too.

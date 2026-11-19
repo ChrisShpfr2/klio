@@ -155,7 +155,7 @@ fun GlassDesign() {
                 .leftEdge { sideOpen = true },
         ) {
             when (s.page) {
-                Page.HOME -> GlassHome(listState, topFocus, heroFocus, sideW)
+                Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(start = sideW, top = 34.dp)) { GalleryHome() } else GlassHome(listState, topFocus, heroFocus, sideW)
                 Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.OVERLAY)
                 Page.HISTORY -> HistoryPage(CardStyle.OVERLAY)
                 Page.CHANNEL -> ChannelPage(CardStyle.OVERLAY)
@@ -397,6 +397,7 @@ private fun GlassHome(listState: androidx.compose.foundation.lazy.LazyListState,
         s.scrollHome = toTop
         onDispose { s.onBack = null; s.scrollHome = null }
     }
+    val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().upWithinList(listState), contentPadding = PaddingValues(bottom = 60.dp, top = if (cfg.heroOn) 0.dp else 100.dp)) {
         if (cfg.heroOn) item(key = "hero", contentType = "hero") {
             Column(
@@ -425,9 +426,9 @@ private fun GlassHome(listState: androidx.compose.foundation.lazy.LazyListState,
         }
         // "Dynamic Rows": the rows picked in Settings → Home, in their order, under the top bar.
         var first = true
-        item(key = "filters", contentType = "filters") { FilterBar(Modifier.padding(top = if (cfg.heroOn) 70.dp else 0.dp, bottom = 6.dp), startPad = 48.dp, onRefresh = { s.refreshRecs() }) }
+        item(key = "filters", contentType = "filters") { FilterBar(Modifier.padding(top = if (cfg.heroOn) 70.dp else 0.dp, bottom = 6.dp), startPad = 48.dp, onRefresh = { s.refreshRecs() }, first = filtersFocus) }
         cfg.rowsInOrder().filter { cfg.rowOn(it) && (it != HomeRowKind.CONTINUE || !cfg.heroOn) }.forEach { kind ->
-            val up: FocusRequester? = null
+            val up: FocusRequester? = if (first) filtersFocus else null
             val firstRow = first
             first = false
             item(key = "row:" + kind.name, contentType = "row") { HomeRowView(kind, homeRows, up, 0.dp, initialFocus = firstRow && !cfg.heroOn) }

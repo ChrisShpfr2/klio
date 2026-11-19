@@ -60,7 +60,7 @@ fun GalleryDesign() {
             GalleryTop(tabs)
             Box(Modifier.weight(1f).leftEdge { runCatching { tabs.requestFocus() } }) {
                 when (s.page) {
-                    Page.HOME -> GalleryHome()
+                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome() else RowsHome()
                     Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.BELOW, gallery = true)
                     Page.SEARCH -> SearchPage()
                     Page.SETTINGS -> SettingsPage()
@@ -151,14 +151,15 @@ fun interleave(lists: List<Pair<List<Video>, Int>>): List<Video> {
 }
 
 @Composable
-private fun GalleryHome() {
+fun GalleryHome(startPad: androidx.compose.ui.unit.Dp = Space.page) {
     val s = LocalState.current
     val cfg = LocalConfig.current
     val kinds = cfg.rowsInOrder().filter { cfg.rowOn(it) }
     // Every category's videos (each loads its own feed once; All needs them all anyway).
     val all = kinds.associateWith { sectionVideos(it).second }
     // Only categories with something in them (they appear as their feeds arrive).
-    val shownKinds = kinds.filter { all[it].orEmpty().isNotEmpty() }
+    // Subscriptions has its own place in the top bar, so it's not a tab here (its videos still go into All).
+    val shownKinds = kinds.filter { it != HomeRowKind.SUBSCRIPTIONS && all[it].orEmpty().isNotEmpty() }
     var catName by rememberSaveable { mutableStateOf<String?>(null) }
     val cat = catName?.let { n -> shownKinds.firstOrNull { it.name == n } }
     val home = s.feed("home") { LumenData.home() }
@@ -171,13 +172,16 @@ private fun GalleryHome() {
 
     Column(Modifier.fillMaxSize()) {
         val current = remember { FocusRequester() }
-        LazyRow(Modifier.menuEnter(current), contentPadding = PaddingValues(horizontal = Space.page, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            item(key = "all") { Pill("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != null) { catName = null } }
-            items(shownKinds, key = { it.name }) { k -> Pill(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != k) { catName = k.name } }
-        }
-        Spacer(Modifier.height(8.dp))
         val filters = remember { FocusRequester() }
-        FilterBar(galleryUp(current), onRefresh = { s.refreshRecs() }, first = filters)
+        // Categories on the left, Refresh + Filters on the right side of the same line.
+        Row(Modifier.fillMaxWidth().padding(end = Space.page), verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(Modifier.weight(1f).menuEnter(current), contentPadding = PaddingValues(start = startPad, end = 16.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                item(key = "all") { Pill("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != null) { catName = null } }
+                items(shownKinds, key = { it.name }) { k -> Pill(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != k) { catName = k.name } }
+            }
+            FilterButtons(onRefresh = { s.refreshRecs() }, first = filters)
+        }
+        FilterPanel(startPad = startPad)
         Spacer(Modifier.height(14.dp))
         val grid = rememberLazyGridState()
         LaunchedEffect(catName) { runCatching { grid.scrollToItem(0) } }
@@ -186,8 +190,8 @@ private fun GalleryHome() {
         var focusedOnce by remember { mutableStateOf(false) }
         if (!focusedOnce && videos.isNotEmpty()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); if (FocusGate.auto) runCatching { firstTile.requestFocus() }; focusedOnce = true }
         LazyVerticalGrid(
-            GridCells.Fixed(cols), state = grid, modifier = Modifier.weight(1f).upWithinList(grid, upTo = filters),
-            contentPadding = PaddingValues(start = Space.page, end = Space.page, top = 6.dp, bottom = 60.dp),
+            GridCells.Fixed(cols), state = grid, modifier = Modifier.weight(1f).upWithinList(grid, upTo = current),
+            contentPadding = PaddingValues(start = startPad, end = Space.page, top = 6.dp, bottom = 60.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(26.dp),
         ) {
             when {
@@ -218,6 +222,24 @@ private fun galleryUp(tabs: FocusRequester): Modifier = Modifier.focusProperties
         }
     }
 }.focusGroup()
+
+/** The Gallery design's Home as rows (Settings → Design & mood → Home as: Rows). */
+@Composable
+private fun RowsHome() {
+    val s = LocalState.current
+    val cfg = LocalConfig.current
+    val home = s.feed("home") { LumenData.home() }
+    val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.foundation.lazy.LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(Space.rowGap)) {
+        item(key = "filters") { FilterBar(onRefresh = { s.refreshRecs() }, first = filtersFocus) }
+        var first = true
+        cfg.rowsInOrder().filter { cfg.rowOn(it) }.forEach { kind ->
+            val f = first; first = false
+            item(key = "row:" + kind.name) { HomeRowView(kind, home.rows.value, if (f) filtersFocus else null, style = CardStyle.BELOW, startPad = Space.page, initialFocus = f) }
+        }
+    }
+}
 
 /** The next page of what the gallery shows (All: YouTube's Home and your subscriptions). */
 private fun loadMore(s: LumenState, cat: HomeRowKind?) {

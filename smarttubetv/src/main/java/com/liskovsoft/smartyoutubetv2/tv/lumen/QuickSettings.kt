@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -156,6 +157,9 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val first = remember { FocusRequester() }
     var message by remember { mutableStateOf<String?>(null) }
+    // The panel's Bluetooth page (devices list) instead of the main page.
+    var bluetooth by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) { if (!visible) bluetooth = false }
     LaunchedEffect(visible) { FocusGate.panelOpen = visible; if (visible) { kotlinx.coroutines.delay(120); runCatching { first.requestFocus() } } }
     LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(2500); message = null } }
     AnimatedVisibility(visible, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut()) {
@@ -163,13 +167,20 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
             Column(
                 Modifier.align(Alignment.CenterEnd).padding(end = 28.dp, top = 28.dp, bottom = 28.dp).width(400.dp).fillMaxHeight()
                     .clip(RoundedCornerShape(30.dp)).background(Color(0xD91C1A24)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(30.dp))
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
                     .padding(22.dp)
                     .onPreviewKeyEvent { k ->
                         val e = k.nativeKeyEvent
-                        if (e.action == KeyEvent.ACTION_UP && (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_MENU)) { onClose(); true } else false
+                        if (e.action == KeyEvent.ACTION_UP && e.keyCode == KeyEvent.KEYCODE_BACK && bluetooth) { bluetooth = false; true }
+                        else if (e.action == KeyEvent.ACTION_UP && (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_MENU)) { onClose(); true } else false
                     },
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (bluetooth) {
+                    BluetoothList(onMessage = { message = it }, onBack = { bluetooth = false })
+                    Spacer(Modifier.height(6.dp))
+                    message?.let { T(it, 14.sp, Color.White, FontWeight.Medium, maxLines = 2) }
+                } else {
                 // Time and date, as Control Center opens with.
                 val now = remember { java.util.Date() }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,11 +229,14 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         LumenPrefs.setDesign(ctx, next); (ctx as? LumenActivity)?.state?.design = next; message = "Design: ${next.label}"
                     }
                     val cfg = LocalConfig.current
-                    QuickTile("Mood", cfg.mood.label, LumenIcons.Sun, false, Modifier.weight(1f)) {
-                        val all = Mood.values()
-                        cfg.mood = all[(cfg.mood.ordinal + 1) % all.size]; cfg.save()
-                        (ctx as? LumenActivity)?.state?.config?.let { if (it !== cfg) { it.mood = cfg.mood } }
-                        message = "Mood: ${cfg.mood.label}"
+                    QuickTile("Mood", cfg.moodName(), LumenIcons.Sun, false, Modifier.weight(1f)) {
+                        // The built-in moods, then yours, in a circle.
+                        val keys = Mood.values().map { "m:" + it.name } + cfg.moods().map { "c:" + it.id }
+                        val now = if (cfg.customMood.isNotBlank()) "c:" + cfg.customMood else "m:" + cfg.mood.name
+                        val next = keys[(keys.indexOf(now) + 1).mod(keys.size)]
+                        if (next.startsWith("c:")) cfg.customMood = next.removePrefix("c:") else { cfg.customMood = ""; cfg.mood = Mood.valueOf(next.removePrefix("m:")) }
+                        cfg.save()
+                        message = "Mood: ${cfg.moodName()}"
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -233,9 +247,21 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         ctx.state.quickOpen = false; ctx.state.profilesOpen = true
                     } else Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    @Suppress("UNUSED_VARIABLE") val btTick = LumenBluetooth.tick.intValue
+                    val connected = remember(btTick, visible) { LumenBluetooth.devices(ctx).filter { it.connected }.map { it.name } }
+                    QuickTile("Bluetooth", connected.firstOrNull()?.let { if (connected.size > 1) "$it +${connected.size - 1}" else it } ?: if (LumenBluetooth.on) "Devices" else "Off",
+                        LumenIcons.Bluetooth, connected.isNotEmpty(), Modifier.weight(1f)) {
+                        // Android 12+ asks once for Bluetooth access; Fire OS (Android 11) doesn't.
+                        if (!LumenBluetooth.allowed(ctx) && android.os.Build.VERSION.SDK_INT >= 31) (ctx as? Activity)?.requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 71)
+                        bluetooth = true
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
                 message?.let { T(it, 14.sp, Color.White, FontWeight.Medium, maxLines = 2) }
                 T("≡ or Back closes", 12.sp, Color(0x80FFFFFF))
+                } // main page
             }
         }
     }
