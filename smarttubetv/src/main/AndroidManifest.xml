@@ -49,6 +49,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Klio AirPlay (separate app) is switched from the quick settings -->
+    <queries>
+        <package android:name="app.klio.airplay" />
+    </queries>
 
     <application
         android:name="com.liskovsoft.smartyoutubetv2.tv.ui.main.MainApplication"

@@ -211,6 +211,7 @@ class LumenQuickService : AccessibilityService() {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (d > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
         }),
         bluetoothItem(),
+        Item("AirPlay", LumenIcons.AirPlay, { KlioAirPlay.label(this) }, change = { KlioAirPlay.toggle(this) }, press = { KlioAirPlay.toggle(this) }),
         Item("Play / Pause", LumenIcons.Play, { "What's playing" }, press = { media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }),
         Item("Sleep timer", LumenIcons.Moon, { if (sleepAt > 0) "${((sleepAt - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off" },
             change = { d -> cycleSleep(d) }, press = { cycleSleep(1) }),
@@ -255,6 +256,7 @@ class LumenQuickService : AccessibilityService() {
 
     private fun show() {
         log("show over $foreground")
+        KlioAirPlay.refresh(this)
         Quick.load(this)
         ensureView()
         selected.intValue = 0

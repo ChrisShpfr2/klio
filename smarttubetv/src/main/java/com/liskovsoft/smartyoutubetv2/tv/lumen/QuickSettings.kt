@@ -256,7 +256,10 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         if (!LumenBluetooth.allowed(ctx) && android.os.Build.VERSION.SDK_INT >= 31) (ctx as? Activity)?.requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 71)
                         bluetooth = true
                     }
-                    Spacer(Modifier.weight(1f))
+                    LaunchedEffect(visible) { if (visible) KlioAirPlay.refresh(ctx) }
+                    QuickTile("AirPlay", KlioAirPlay.label(ctx), LumenIcons.AirPlay, KlioAirPlay.on == true, Modifier.weight(1f)) {
+                        message = KlioAirPlay.toggle(ctx)
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 message?.let { T(it, 14.sp, Color.White, FontWeight.Medium, maxLines = 2) }
