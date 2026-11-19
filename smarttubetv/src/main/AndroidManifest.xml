@@ -52,6 +52,15 @@
     <!-- Klio AirPlay (separate app) is switched from the quick settings -->
     <queries>
         <package android:name="app.klio.airplay" />
+        <!-- The quick settings' app list (every TV app you can open) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

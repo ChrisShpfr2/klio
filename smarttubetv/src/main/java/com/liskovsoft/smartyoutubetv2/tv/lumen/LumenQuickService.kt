@@ -13,6 +13,8 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,7 +77,6 @@ class LumenQuickService : AccessibilityService() {
     private val autoClose = Runnable { close() }
 
     private val open = mutableStateOf(false)
-    private val selected = mutableIntStateOf(0)
     private val tick = mutableIntStateOf(0)
     private val message = mutableStateOf<String?>(null)
 
@@ -84,6 +85,30 @@ class LumenQuickService : AccessibilityService() {
         instance = this
         Quick.load(this)
         LumenDimmer.apply(this)
+        // Klio AirPlay asks to be brought to the front when an iPhone starts a video or mirroring (Android doesn't let
+        // apps in the background open themselves; an accessibility service may).
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    log("AirPlay wants the front")
+                    launch(Intent().setComponent(android.content.ComponentName(KlioAirPlay.PACKAGE, "io.github.jqssun.airplay.MainActivity"))
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                }
+            }, android.content.IntentFilter("app.klio.airplay.SHOW"), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        }
+        // For testing over adb only (needs the DUMP permission, which apps don't get; adb input can't reach this
+        // service's key filter): am broadcast -a app.lumentv.tv.QUICK_TEST --es do open|key --ei key <keycode>
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    when (i.getStringExtra("do")) {
+                        "open" -> show()
+                        "close" -> close()
+                        "key" -> { val k = i.getIntExtra("key", 0); panelKey(KeyEvent(KeyEvent.ACTION_DOWN, k)); panelKey(KeyEvent(KeyEvent.ACTION_UP, k)) }
+                    }
+                }
+            }, android.content.IntentFilter("app.lumentv.tv.QUICK_TEST"), "android.permission.DUMP", null, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        }
     }
 
     override fun onDestroy() {
@@ -159,67 +184,135 @@ class LumenQuickService : AccessibilityService() {
         if (!handled) { close(); return false } // any other key: close and let it through
         if (e.action != KeyEvent.ACTION_DOWN) {
             if (e.action == KeyEvent.ACTION_UP && e.keyCode == KeyEvent.KEYCODE_MENU && swallowing) { swallowing = false; return true }
+            if (e.action == KeyEvent.ACTION_UP && e.keyCode == KeyEvent.KEYCODE_BACK && (btPage.value || appsPage.value)) { btPage.value = false; appsPage.value = false; tick.intValue++; return true }
             if (e.action == KeyEvent.ACTION_UP && (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_MENU)) close()
             return true
         }
         restartTimer()
-        val items = items()
-        val item = items.getOrNull(selected.intValue) ?: return true
-        when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> selected.intValue = (selected.intValue - 1 + items.size) % items.size
-            KeyEvent.KEYCODE_DPAD_DOWN -> selected.intValue = (selected.intValue + 1) % items.size
-            KeyEvent.KEYCODE_DPAD_LEFT -> item.change(-1)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> item.change(+1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> item.press()
-        }
+        if (btPage.value) btKey(e.keyCode) else if (appsPage.value) appsKey(e.keyCode) else mainKey(e.keyCode)
         tick.intValue++
         return true
     }
 
+    /** Main page: ▲▼ rows (no wrap-around), ◀▶ change a slider or move between the two tiles of a row, OK presses. */
+    private fun mainKey(code: Int) {
+        val rows = rows()
+        val r = selRow.intValue.coerceIn(0, rows.lastIndex)
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> selRow.intValue = (r - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> selRow.intValue = (r + 1).coerceAtMost(rows.lastIndex)
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                val row = rows[r]
+                if (row.size == 1 && row[0].level != null) row[0].change(d)
+                else selCol.intValue = (selCol.intValue + d).coerceIn(0, row.lastIndex)
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val row = rows[r]
+                row[selCol.intValue.coerceIn(0, row.lastIndex)].press()
+            }
+        }
+        selCol.intValue = selCol.intValue.coerceIn(0, rows[selRow.intValue.coerceIn(0, rows.lastIndex)].lastIndex)
+    }
+
+    /** Apps page: ▲▼ apps, OK opens one; the last is "Back". */
+    private fun appsKey(code: Int) {
+        val apps = tvApps()
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> appSel.intValue = (appSel.intValue - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> appSel.intValue = (appSel.intValue + 1).coerceAtMost(apps.size)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val a = apps.getOrNull(appSel.intValue)
+                if (a == null) appsPage.value = false else { close(); launch(a.intent) }
+            }
+        }
+    }
+
+    /** Bluetooth page: ▲▼ devices, OK connects / disconnects; the last two are "Pair a new device" and "Back". */
+    private fun btKey(code: Int) {
+        val devs = LumenBluetooth.devices(this)
+        val count = devs.size + 2
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> btSel.intValue = (btSel.intValue - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> btSel.intValue = (btSel.intValue + 1).coerceAtMost(count - 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val i = btSel.intValue
+                when {
+                    i < devs.size -> {
+                        val m = LumenBluetooth.toggle(this, devs[i])
+                        message.value = m
+                        if (m.startsWith("Opened")) close()
+                    }
+                    i == devs.size -> { close(); LumenBluetooth.openSettings(this) }
+                    else -> btPage.value = false
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- What the panel offers
 
+    /** A slider (when it has a [level]) or a tile. */
     private class Item(val title: String, val icon: ImageVector, val value: () -> String, val level: (() -> Float)? = null,
-                       val change: (Int) -> Unit = {}, val press: () -> Unit = {})
+                       val change: (Int) -> Unit = {}, val press: () -> Unit = {}, val on: () -> Boolean = { false })
 
     private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
-    /** Which paired device the Bluetooth row shows (◀ ▶ moves; the last stop is "Pair a new device"). */
-    private var btIndex = 0
-    private fun bluetoothItem(): Item {
-        val devs = LumenBluetooth.devices(this)
-        val stops = devs.size + 1
-        val i = btIndex.coerceIn(0, devs.size)
-        val d = devs.getOrNull(i)
-        return Item("Bluetooth", LumenIcons.Bluetooth, { d?.let { "${it.name} · ${if (it.connected) "connected" else "OK connects"}" } ?: "Pair a new device ▸" },
-            change = { dir -> btIndex = (i + dir + stops) % stops },
-            press = {
-                if (d == null) { close(); LumenBluetooth.openSettings(this) }
-                else if (LumenBluetooth.toggle(this, d).startsWith("Opened")) close()
-            })
+    private val selRow = mutableIntStateOf(0)
+    private val selCol = mutableIntStateOf(0)
+    private val btPage = mutableStateOf(false)
+    private val btSel = mutableIntStateOf(0)
+    private val appsPage = mutableStateOf(false)
+    private val appSel = mutableIntStateOf(0)
+
+    /** The TV apps you can open (Fire OS has no way to open its own "Your apps" screen from outside). */
+    private class TvApp(val label: String, val intent: Intent, val icon: androidx.compose.ui.graphics.ImageBitmap?)
+    private var appsCache: List<TvApp>? = null
+    private fun tvApps(): List<TvApp> = appsCache ?: run {
+        val pm = packageManager
+        val found = LinkedHashMap<String, TvApp>()
+        listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER).forEach { cat ->
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(cat), 0).forEach { r ->
+                val pkg = r.activityInfo.packageName
+                if (pkg in found || pkg == "com.amazon.tv.launcher" || pkg.startsWith("com.amazon.tv.settings")) return@forEach
+                val i = Intent(Intent.ACTION_MAIN).addCategory(cat).setClassName(pkg, r.activityInfo.name)
+                val icon = runCatching { r.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+                found[pkg] = TvApp(r.loadLabel(pm).toString(), i, icon)
+            }
+        }
+        found.values.sortedBy { it.label.lowercase() }.also { appsCache = it }
     }
 
-    private fun items(): List<Item> = listOfNotNull(
-        Item("Brightness", LumenIcons.Sun, { "${(Quick.brightness.floatValue * 100).toInt()}%" }, { Quick.brightness.floatValue }, change = { d ->
-            Quick.brightness.floatValue = (Quick.brightness.floatValue + d * 0.05f).coerceIn(0.15f, 1f); wholeTv()
-        }, press = { Quick.brightness.floatValue = if (Quick.brightness.floatValue >= 0.99f) 0.6f else 1f; wholeTv() }),
-        Item("Night tint", LumenIcons.Moon, { "${(Quick.warmth.floatValue * 100).toInt()}%" }, { Quick.warmth.floatValue }, change = { d ->
-            Quick.warmth.floatValue = (Quick.warmth.floatValue + d * 0.05f).coerceIn(0f, 1f); wholeTv()
-        }, press = { Quick.warmth.floatValue = if (Quick.warmth.floatValue > 0.01f) 0f else 0.5f; wholeTv() }),
-        if (Build.VERSION.SDK_INT >= 21 && audio.isVolumeFixed) null else Item("Volume", LumenIcons.Speaker, {
+    /** The panel, as rows: the sliders on their own, then the tiles two by two (as Klio's own quick settings). */
+    private fun rows(): List<List<Item>> {
+        val connected = LumenBluetooth.devices(this).filter { it.connected }.map { it.name }
+        val volume = if (Build.VERSION.SDK_INT >= 21 && audio.isVolumeFixed) null else Item("Volume", LumenIcons.Speaker, {
             "${audio.getStreamVolume(AudioManager.STREAM_MUSIC)} / ${audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
         }, { audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }, change = { d ->
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (d > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
-        }),
-        bluetoothItem(),
-        Item("AirPlay", LumenIcons.AirPlay, { KlioAirPlay.label(this) }, change = { KlioAirPlay.toggle(this) }, press = { KlioAirPlay.toggle(this) }),
-        Item("Play / Pause", LumenIcons.Play, { "What's playing" }, press = { media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }),
-        Item("Sleep timer", LumenIcons.Moon, { if (sleepAt > 0) "${((sleepAt - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off" },
-            change = { d -> cycleSleep(d) }, press = { cycleSleep(1) }),
-        Item("Sleep now", LumenIcons.Moon, { "TV off" }, press = { close(); media(KeyEvent.KEYCODE_MEDIA_PAUSE); if (!(Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN))) performGlobalAction(GLOBAL_ACTION_HOME) }),
-        Item("Apps", LumenIcons.Library, { "All your apps" }, press = { close(); launch(Intent("com.amazon.tv.intent.action.SHOW_APPS").addCategory(Intent.CATEGORY_DEFAULT)) }),
-        Item("Klio", LumenIcons.Home, { "Open" }, press = { close(); launch(packageManager.getLaunchIntentForPackage(packageName)) }),
-        Item("Fire TV settings", LumenIcons.Settings, { "Open" }, press = { close(); launch(Intent(Settings.ACTION_SETTINGS)) }),
-    )
+        })
+        val tiles = listOf(
+            Item("Bluetooth", LumenIcons.Bluetooth, { connected.firstOrNull()?.let { if (connected.size > 1) "$it +${connected.size - 1}" else it } ?: if (LumenBluetooth.on) "Devices" else "Off" },
+                press = { btPage.value = true; btSel.intValue = 0 }, on = { connected.isNotEmpty() }),
+            Item("AirPlay", LumenIcons.AirPlay, { KlioAirPlay.label(this) }, press = { message.value = KlioAirPlay.toggle(this) }, on = { KlioAirPlay.on == true }),
+            Item("Play / Pause", LumenIcons.Play, { "What's playing" }, press = { media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }),
+            Item("Sleep timer", LumenIcons.Moon, { if (sleepAt > 0) "${((sleepAt - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off" },
+                press = { cycleSleep(1) }, on = { sleepAt > 0 }),
+            Item("TV off", LumenIcons.Moon, { "Pause and sleep" }, press = { close(); media(KeyEvent.KEYCODE_MEDIA_PAUSE); if (!(Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN))) performGlobalAction(GLOBAL_ACTION_HOME) }),
+            Item("Apps", LumenIcons.Library, { "Open an app" }, press = { appsCache = null; appsPage.value = true; appSel.intValue = 0 }),
+            Item("Klio", LumenIcons.Home, { "Open" }, press = { close(); launch(packageManager.getLaunchIntentForPackage(packageName)) }),
+            Item("Fire TV settings", LumenIcons.Settings, { "Open" }, press = { close(); launch(Intent(Settings.ACTION_SETTINGS)) }),
+        )
+        return listOfNotNull(
+            listOf(Item("Brightness", LumenIcons.Sun, { "${(Quick.brightness.floatValue * 100).toInt()}%" }, { Quick.brightness.floatValue }, change = { d ->
+                Quick.brightness.floatValue = (Quick.brightness.floatValue + d * 0.05f).coerceIn(0.15f, 1f); wholeTv()
+            }, press = { Quick.brightness.floatValue = if (Quick.brightness.floatValue >= 0.99f) 0.6f else 1f; wholeTv() })),
+            listOf(Item("Night tint", LumenIcons.Moon, { "${(Quick.warmth.floatValue * 100).toInt()}%" }, { Quick.warmth.floatValue }, change = { d ->
+                Quick.warmth.floatValue = (Quick.warmth.floatValue + d * 0.05f).coerceIn(0f, 1f); wholeTv()
+            }, press = { Quick.warmth.floatValue = if (Quick.warmth.floatValue > 0.01f) 0f else 0.5f; wholeTv() })),
+            volume?.let { listOf(it) },
+        ) + tiles.chunked(2)
+    }
 
     /** Brightness here is always for the whole TV. */
     private fun wholeTv() {
@@ -259,7 +352,7 @@ class LumenQuickService : AccessibilityService() {
         KlioAirPlay.refresh(this)
         Quick.load(this)
         ensureView()
-        selected.intValue = 0
+        selRow.intValue = 0; selCol.intValue = 0; btPage.value = false; appsPage.value = false
         message.value = null
         open.value = true
         restartTimer()
@@ -298,49 +391,143 @@ class LumenQuickService : AccessibilityService() {
     @androidx.compose.runtime.Composable
     private fun Panel() {
         tick.intValue // redraw on every key
-        val items = items()
         AnimatedVisibility(open.value, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.5f to Color.Transparent, 1f to Color(0x99000000)))) {
-                Column(
-                    Modifier.align(Alignment.CenterEnd).padding(end = 28.dp, top = 28.dp, bottom = 28.dp).width(380.dp).fillMaxHeight()
-                        .clip(RoundedCornerShape(30.dp)).background(Color(0xE61C1A24))
-                        .background(Brush.verticalGradient(listOf(Color(0x24FFFFFF), Color(0x08FFFFFF))))
-                        .border(1.5.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(30.dp))
-                        .padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.45f to Color.Transparent, 1f to Color(0x99000000)))) {
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                // The panel scrolls with the selection (the overlay can't take focus, so it follows our own cursor).
+                val target = if (btPage.value) btSel.intValue + 1 else if (appsPage.value) appSel.intValue + 1 else selRow.intValue
+                androidx.compose.runtime.LaunchedEffect(target, btPage.value, appsPage.value) { runCatching { list.animateScrollToItem((target - 1).coerceAtLeast(0)) } }
+                androidx.compose.foundation.lazy.LazyColumn(
+                    state = list,
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 28.dp, top = 28.dp, bottom = 28.dp).width(400.dp).fillMaxHeight()
+                        .clip(RoundedCornerShape(30.dp)).background(Color(0xD91C1A24)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(30.dp)),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val now = java.util.Date()
-                    T(android.text.format.DateFormat.getTimeFormat(this@LumenQuickService).format(now), 30.sp, Color.White, FontWeight.SemiBold)
-                    T(java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(now), 13.sp, Color(0xB3FFFFFF))
-                    Spacer(Modifier.height(8.dp))
-                    items.forEachIndexed { i, item -> Row(item, i == selected.intValue) }
+                    item(key = "head") {
+                        val now = java.util.Date()
+                        Column {
+                            T(android.text.format.DateFormat.getTimeFormat(this@LumenQuickService).format(now), 30.sp, Color.White, FontWeight.SemiBold)
+                            T(java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(now), 13.sp, Color(0xB3FFFFFF))
+                        }
+                    }
+                    if (btPage.value) bluetoothPage() else if (appsPage.value) appsListPage() else mainPage()
+                    item(key = "foot") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            message.value?.let { T(it, 14.sp, Color.White, FontWeight.Medium, maxLines = 2) }
+                            T(if (btPage.value) "▲▼ choose · OK connects · Back returns" else if (appsPage.value) "▲▼ choose · OK opens · Back returns" else "▲▼ ◀▶ move · ◀▶ on a slider changes it · OK · Back closes", 12.sp, Color(0x80FFFFFF))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun androidx.compose.foundation.lazy.LazyListScope.mainPage() {
+        val rows = rows()
+        rows.forEachIndexed { r, row ->
+            item(key = "row$r") {
+                if (row.size == 1 && row[0].level != null) PanelSlider(row[0], r == selRow.intValue)
+                else androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEachIndexed { c, it -> PanelTile(it, r == selRow.intValue && c == selCol.intValue, Modifier.weight(1f)) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+    private fun androidx.compose.foundation.lazy.LazyListScope.bluetoothPage() {
+        val devs = LumenBluetooth.devices(this@LumenQuickService)
+        item(key = "bt-title") {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(LumenIcons.Bluetooth, 22.dp, Color.White); Spacer(Modifier.width(10.dp))
+                T("Bluetooth", 20.sp, Color.White, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                T(if (LumenBluetooth.on) "On" else "Off", 13.sp, Color(0xB3FFFFFF))
+            }
+        }
+        devs.forEachIndexed { i, d ->
+            item(key = "bt$i") {
+                ListRow(if (d.kind == LumenBluetooth.Kind.AUDIO) LumenIcons.Speaker else LumenIcons.Bluetooth, d.name, LumenBluetooth.label(d),
+                    if (d.connected && d.kind == LumenBluetooth.Kind.INPUT) null else if (d.connected) "Disconnect" else "Connect", btSel.intValue == i, d.connected)
+            }
+        }
+        item(key = "bt-pair") { ListRow(LumenIcons.Plus, "Pair a new device", "Opens Fire TV's Bluetooth screen", null, btSel.intValue == devs.size, false) }
+        item(key = "bt-back") { ListRow(LumenIcons.Home, "Back", null, null, btSel.intValue == devs.size + 1, false) }
+    }
+
+    private fun androidx.compose.foundation.lazy.LazyListScope.appsListPage() {
+        val apps = tvApps()
+        item(key = "apps-title") { T("Apps", 20.sp, Color.White, FontWeight.SemiBold) }
+        apps.forEachIndexed { i, a ->
+            item(key = "app$i") {
+                val sel = appSel.intValue == i
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (sel) Color.White else Color(0x26FFFFFF)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (a.icon != null) androidx.compose.foundation.Image(a.icon, null, Modifier.size(width = 54.dp, height = 32.dp).clip(RoundedCornerShape(6.dp)))
+                    else Icon(LumenIcons.Library, 20.dp, if (sel) Color.Black else Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    T(a.label, 15.sp, if (sel) Color.Black else Color.White, FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                    if (sel) T("Open", 12.sp, Color.Black, FontWeight.Bold)
+                }
+            }
+        }
+        item(key = "apps-back") { ListRow(LumenIcons.Home, "Back", null, null, appSel.intValue == apps.size, false) }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PanelSlider(item: Item, sel: Boolean) {
+        val v = item.level?.invoke()?.coerceIn(0f, 1f) ?: 0f
+        Column {
+            T(item.title, 13.sp, Color(0xB3FFFFFF), FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x33FFFFFF))
+                    .then(if (sel) Modifier.border(2.dp, Color.White, RoundedCornerShape(18.dp)) else Modifier),
+            ) {
+                Box(Modifier.fillMaxWidth(v).fillMaxHeight().background(Color(0xF2FFFFFF)))
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(item.icon, 22.dp, Color(0xFF5A5A66))
                     Spacer(Modifier.weight(1f))
-                    message.value?.let { T(it, 14.sp, Color.White, FontWeight.Medium) }
-                    T("▲▼ choose · ◀▶ change · OK · Back closes", 12.sp, Color(0x80FFFFFF))
+                    T(item.value(), 14.sp, if (v > 0.85f) Color(0xFF2A2A33) else Color.White, FontWeight.SemiBold)
                 }
             }
         }
     }
 
     @androidx.compose.runtime.Composable
-    private fun Row(item: Item, on: Boolean) {
-        val shape = RoundedCornerShape(16.dp)
+    private fun PanelTile(item: Item, sel: Boolean, modifier: Modifier) {
+        val on = item.on()
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(if (on) Color(0x40FFFFFF) else Color(0x14FFFFFF))
-                .then(if (on) Modifier.border(2.dp, Color.White, shape) else Modifier).padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier.height(70.dp).clip(RoundedCornerShape(20.dp)).background(if (on) Color.White else Color(0x33FFFFFF))
+                .then(if (sel) Modifier.border(2.dp, if (on) Color(0xFF8C7BFF) else Color.White, RoundedCornerShape(22.dp)) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) { Icon(item.icon, 17.dp, Color.White) }
-                Spacer(Modifier.width(12.dp))
-                T(item.title, 15.sp, Color.White, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                T(item.value(), 14.sp, Color(0xCCFFFFFF), FontWeight.Medium)
-            }
-            item.level?.let { lv ->
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0x33FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(lv().coerceIn(0f, 1f)).height(6.dp).background(Color.White))
+                Box(Modifier.size(34.dp).clip(CircleShape).background(if (on) Color(0xFF8C7BFF) else Color(0x40FFFFFF)), contentAlignment = Alignment.Center) { Icon(item.icon, 18.dp, Color.White) }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    T(item.title, 14.sp, if (on) Color.Black else Color.White, FontWeight.SemiBold, maxLines = 1)
+                    T(item.value(), 12.sp, if (on) Color(0xFF55505F) else Color(0xB3FFFFFF), maxLines = 1)
                 }
             }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun ListRow(icon: ImageVector, title: String, detail: String?, action: String?, sel: Boolean, good: Boolean) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (sel) Color.White else Color(0x26FFFFFF)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, 18.dp, if (sel) Color.Black else Color.White)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                T(title, 15.sp, if (sel) Color.Black else Color.White, FontWeight.SemiBold, maxLines = 1)
+                if (detail != null) T(detail, 12.sp, if (sel) Color(0x99000000) else if (good) Color(0xFF7CE38B) else Color(0xB3FFFFFF))
+            }
+            if (sel && action != null) T(action, 12.sp, Color.Black, FontWeight.Bold)
         }
     }
 
