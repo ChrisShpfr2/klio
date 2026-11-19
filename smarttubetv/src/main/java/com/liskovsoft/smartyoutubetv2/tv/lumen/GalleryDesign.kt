@@ -209,7 +209,14 @@ private fun GalleryHome() {
 /** Up from the filter bar goes to the category tabs (the one you're on), wherever you are along the bar. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun galleryUp(tabs: FocusRequester): Modifier = Modifier.focusProperties {
-    exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Up) tabs else FocusRequester.Default }
+    exit = { d ->
+        when (d) {
+            androidx.compose.ui.focus.FocusDirection.Up -> tabs
+            // Right at the end of the bar stays put (it used to jump up to the quick settings icon).
+            androidx.compose.ui.focus.FocusDirection.Right -> FocusRequester.Cancel
+            else -> FocusRequester.Default
+        }
+    }
 }.focusGroup()
 
 /** The next page of what the gallery shows (All: YouTube's Home and your subscriptions). */
