@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="640" height="640">
+  <!-- Lumen TV: a glowing play button inside a ring of sunset light, on dark glass. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1D1638"/><stop offset="1" stop-color="#07060D"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="26" cy="86" r="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A5B" stop-opacity="0.75"/><stop offset="1" stop-color="#FF8A5B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cool" cx="88" cy="18" r="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6E5CFF" stop-opacity="0.8"/><stop offset="1" stop-color="#6E5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="24" y1="84" x2="84" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB36B"/><stop offset="0.45" stop-color="#FF5FA8"/><stop offset="1" stop-color="#6F8BFF"/>
+    </linearGradient>
+    <linearGradient id="play" x1="44" y1="38" x2="70" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4DCFF"/>
+    </linearGradient>
+    <radialGradient id="core" cx="54" cy="54" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD9F0" stop-opacity="0.55"/><stop offset="1" stop-color="#FFD9F0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="108" height="108" rx="26" fill="url(#tile)"/>
+  <rect width="108" height="108" rx="26" fill="url(#warm)"/>
+  <rect width="108" height="108" rx="26" fill="url(#cool)"/>
+  <rect x="0.75" y="0.75" width="106.5" height="106.5" rx="25.3" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
+  <circle cx="54" cy="54" r="24" fill="url(#core)"/>
+  <path d="M33.2,70.8 A26,26 0 1 1 74.8,70.8" fill="none" stroke="url(#ring)" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M47,42.6 Q47,38.6 50.5,40.6 L67.6,50.5 Q71,52.5 67.6,54.5 L50.5,64.4 Q47,66.4 47,62.4 Z" fill="url(#play)" transform="translate(0 1.5)"/>
+</svg>

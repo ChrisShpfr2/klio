@@ -1,0 +1,191 @@
+package com.liskovsoft.smartyoutubetv2.tv.lumen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video
+
+private enum class ChannelTab(val label: String) { HOME("Home"), LATEST("Latest"), POPULAR("Most popular"), SHORTS("Shorts"), LIVE("Live"), PLAYLISTS("Playlists") }
+
+/**
+ * A channel, organized as YouTube does and then some:
+ * - **Header**: picture, name, and stats — subscribers, how many views its recent videos average, its top video, how
+ *   often it uploads and when it last did.
+ * - **Tabs** (landing on one shows it): Home (the channel's own shelves), Latest, Most popular (YouTube's sorting; or the
+ *   uploads by views), Shorts, Live and Playlists — only the ones the channel has.
+ */
+@Composable
+fun ChannelPage(style: CardStyle) {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val ctx = LocalContext.current
+    val ch = s.channel ?: return
+    val id = ch.channelId ?: return
+    val shelves = s.feed("ch:$id") { LumenData.channel(id) }
+    val sorted = s.feed("chs:$id") { LumenData.channelSorted(id) }
+
+    val shelfVideos = shelves.rows.value.flatMap { it.videos }
+    val latest = (sorted.rows.value.firstOrNull()?.videos ?: shelves.rows.value.firstOrNull { r -> r.videos.any { !it.isShorts && it.videoId != null } }?.videos).orEmpty()
+        .filter { it.videoId != null && !it.isShorts }
+    val all = (latest + shelfVideos + sorted.rows.value.flatMap { it.videos }).distinctBy { it.videoId ?: it.playlistId ?: it.title }
+    val uploads = all.filter { it.videoId != null && !it.isShorts && !it.isLive }
+    val popular = sorted.rows.value.getOrNull(1)?.videos?.takeIf { it.isNotEmpty() } ?: uploads.sortedByDescending { LumenRecs.views(it) ?: 0L }
+    val shorts = all.filter { it.isShorts }
+    // Live now and upcoming first, finished streams after them.
+    val live = all.filter { LumenData.isLiveNow(it) || it.isUpcoming } + all.filter { LumenData.endedLive(it) }
+    val playlists = all.filter { it.videoId == null && it.playlistId != null }
+
+    var info by remember(id) { mutableStateOf<LumenData.ChannelInfo?>(null) }
+    val anyVideo = uploads.firstOrNull()?.videoId ?: all.firstOrNull { it.videoId != null }?.videoId
+    LaunchedEffect(id, anyVideo) { if (info == null && anyVideo != null) info = LumenData.channelInfo(id, anyVideo) }
+
+    val name = info?.name ?: ch.title ?: uploads.firstOrNull()?.let { runCatching { it.getAuthor() }.getOrNull() } ?: "Channel"
+    val tabs = ChannelTab.values().filter { tab ->
+        when (tab) {
+            ChannelTab.HOME -> shelves.rows.value.isNotEmpty(); ChannelTab.LATEST -> latest.isNotEmpty(); ChannelTab.POPULAR -> popular.size > 3
+            ChannelTab.SHORTS -> shorts.isNotEmpty(); ChannelTab.LIVE -> live.isNotEmpty(); ChannelTab.PLAYLISTS -> playlists.isNotEmpty()
+        }
+    }.ifEmpty { listOf(ChannelTab.HOME) }
+    var tab by remember(id) { mutableStateOf(ChannelTab.LATEST) }
+    val shown = if (tab in tabs) tab else tabs.first()
+
+    Column(Modifier.fillMaxSize()) {
+        // Header: a wide picture from the channel, darkened, with the channel's picture, name and stats over it.
+        Box(Modifier.fillMaxWidth().height(210.dp)) {
+            uploads.firstOrNull()?.let { NetImageBest(hiResUrls(it), Modifier.fillMaxSize().cached(), size = 1280) }
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to t.background, 0.55f to t.background.copy(alpha = 0.75f), 1f to t.background.copy(alpha = 0.35f))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to t.background)))
+            Row(Modifier.align(Alignment.BottomStart).padding(start = Space.page, end = Space.page, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(104.dp).clip(CircleShape).background(t.surface).border(3.dp, Color(0x55FFFFFF), CircleShape)) {
+                    (info?.avatar ?: ch.cardImageUrl)?.let { NetImage(it, Modifier.fillMaxSize(), size = 300) }
+                }
+                Spacer(Modifier.width(22.dp))
+                Column(Modifier.weight(1f)) {
+                    T(name, 34.sp, t.text, FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    StatChips(info?.subscribers, uploads)
+                }
+                Spacer(Modifier.width(16.dp))
+                uploads.firstOrNull()?.let { v -> Pill("Play latest", false, icon = LumenIcons.Play) { LumenData.play(ctx, v) }; Spacer(Modifier.width(10.dp)) }
+                Pill("Subscribe & more", false, icon = LumenIcons.Bell) { LumenData.menu(ctx, ch) }
+            }
+        }
+        // Tabs.
+        val current = remember { FocusRequester() }
+        Row(Modifier.padding(start = Space.page, top = 6.dp, bottom = 12.dp).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            tabs.forEach { tb -> Pill(tb.label, shown == tb, if (shown == tb) Modifier.focusRequester(current) else Modifier, onFocusSelect = shown != tb) { tab = tb } }
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                all.isEmpty() && (shelves.loading.value || sorted.loading.value) -> Box(Modifier.padding(start = Space.page)) { Loading() }
+                all.isEmpty() -> Box(Modifier.padding(start = Space.page)) { Empty(shelves.error.value ?: "This channel has nothing to show") }
+                shown == ChannelTab.HOME -> {
+                    val list = rememberLazyListState()
+                    LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(Space.rowGap)) {
+                        shelves.rows.value.distinctBy { it.key }.forEach { r ->
+                            item(key = "shelf:" + r.key) {
+                                CardRow(r.title.ifBlank { "Featured" }, r.videos, 280.dp, style, startPad = Space.page, shorts = r.videos.all { it.isShorts }, showMeta = true, onFocus = { s.focused = it }, onEnd = { s.more("ch:$id", r) })
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val (videos, key, row) = when (shown) {
+                        ChannelTab.LATEST -> Triple(latest, "chs:$id", sorted.rows.value.firstOrNull())
+                        ChannelTab.POPULAR -> Triple(popular, "chs:$id", sorted.rows.value.getOrNull(1))
+                        ChannelTab.SHORTS -> Triple(shorts, null, null)
+                        ChannelTab.LIVE -> Triple(live, null, null)
+                        else -> Triple(playlists, null, null)
+                    }
+                    ChannelGrid(videos, style, shown == ChannelTab.SHORTS) { if (key != null && row != null) s.more(key, row) }
+                }
+            }
+        }
+    }
+}
+
+/** The channel's numbers, worked out from what it has uploaded. */
+@Composable
+private fun StatChips(subscribers: String?, uploads: List<Video>) {
+    val views = uploads.mapNotNull { LumenRecs.views(it) }
+    val avg = if (views.isNotEmpty()) views.average().toLong() else null
+    val top = views.maxOrNull()
+    val ages = uploads.map { LumenRecs.hoursAgo(it) }.filter { it < 24 * 365 * 3 }.sorted()
+    val rhythm = if (ages.size >= 4) {
+        val gaps = ages.zipWithNext { a, b -> b - a }.sorted()
+        val median = gaps[gaps.size / 2]
+        when { median < 30 -> "New video almost daily"; median < 24 * 10 -> "New video every ~${(median / 24).toInt().coerceAtLeast(1)} days"; else -> "New video every ~${(median / 168).toInt().coerceAtLeast(1)} weeks" }
+    } else null
+    val latest = uploads.firstOrNull()?.let { v -> LumenData.viewsOf(v)?.split(" • ")?.lastOrNull { it.contains("ago", true) || it.contains("vor ", true) } }
+    val chips = listOfNotNull(
+        subscribers?.let { LumenIcons.Groups to it },
+        avg?.let { LumenIcons.Eye to "Ø ${LumenData.compact(it)} views" },
+        top?.let { LumenIcons.Sparkle to "Top ${LumenData.compact(it)} views" },
+        rhythm?.let { LumenIcons.Live to it },
+    ).take(4)
+    val t = LocalLumen.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chips.forEach { (icon, text) ->
+            Row(Modifier.clip(CircleShape).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, 14.dp, t.text); Spacer(Modifier.width(6.dp)); T(text, 13.sp, t.text, FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelGrid(videos: List<Video>, style: CardStyle, shorts: Boolean, more: () -> Unit) {
+    val s = LocalState.current
+    val grid = rememberLazyGridState()
+    val cols = if (shorts) 6 else 4
+    LazyVerticalGrid(
+        GridCells.Fixed(cols), state = grid, modifier = Modifier.upWithinList(grid),
+        contentPadding = PaddingValues(start = Space.page, end = Space.page, bottom = 60.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        if (videos.isEmpty()) item(span = { GridItemSpan(cols) }) { Empty("Nothing here") }
+        items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
+            if (i >= videos.size - 8) LaunchedEffect(videos.size) { more() }
+            val v = videos[i]
+            if (shorts || v.isShorts) ShortCard(v, 190.dp, onFocus = { s.focused = it }) else VideoCard(v, 260.dp, style, onFocus = { s.focused = it }, showMeta = true)
+        }
+    }
+}

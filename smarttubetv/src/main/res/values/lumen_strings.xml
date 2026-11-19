@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lumen_quick_service_label">Klio quick settings</string>
+    <string name="lumen_quick_service_description">Press ≡ twice quickly in any app to open Klio\'s quick settings: brightness and night tint for the whole TV, volume, play/pause, sleep timer. Klio only watches for that shortcut and uses the arrow keys while the panel is open; nothing is recorded or sent anywhere.</string>
+</resources>

@@ -1,0 +1,272 @@
+package com.liskovsoft.smartyoutubetv2.tv.lumen
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+/** A setting with a fixed set of choices. */
+interface Choice { val label: String }
+
+enum class Accent(override val label: String, val a: Long, val b: Long) : Choice {
+    THEME("Design's own", 0, 0), RED("Red", 0xFFFF3040, 0xFFFF7A59), VIOLET("Violet", 0xFF8C7BFF, 0xFFC45CFF),
+    BLUE("Blue", 0xFF3F8CFF, 0xFF22E1FF), CYAN("Cyan", 0xFF22E1FF, 0xFF4F8BFF), GREEN("Green", 0xFF2BD98A, 0xFF9BE15D),
+    ORANGE("Orange", 0xFFFF8A3D, 0xFFFFC145), PINK("Pink", 0xFFFF4FD8, 0xFFFF7EB3), GOLD("Gold", 0xFFE8B84A, 0xFFFFE29F),
+    WHITE("White", 0xFFF4F0FF, 0xFFB9B2D9),
+}
+
+enum class BackgroundStyle(override val label: String) : Choice {
+    HERO("Video picture"), AURORA("Aurora gradient"), SOLID("Solid dark"), BLACK("AMOLED black"),
+}
+
+enum class Corners(override val label: String, val scale: Float) : Choice { SHARP("Sharp", 0.25f), ROUNDED("Rounded", 1f), EXTRA("Extra round", 1.6f) }
+enum class TextSize(override val label: String, val scale: Float) : Choice { S("Small", 0.88f), M("Medium", 1f), L("Large", 1.12f), XL("Extra large", 1.25f) }
+enum class CardSize(override val label: String, val scale: Float) : Choice { S("Small", 0.82f), M("Medium", 1f), L("Large", 1.18f), XL("Extra large", 1.35f) }
+enum class TitlePlace(override val label: String) : Choice { DESIGN("Design's own"), ON_PICTURE("On the picture"), BELOW("Below the picture") }
+enum class FocusStyle(override val label: String) : Choice { RING("Ring"), GLOW("Glow"), SCALE("Grow only"), RING_GLOW("Ring and glow") }
+enum class FocusGrow(override val label: String, val scale: Float) : Choice { NONE("None", 1f), SUBTLE("Subtle", 1.03f), NORMAL("Normal", 1.06f), BIG("Big", 1.1f) }
+enum class StartPage(override val label: String, val page: Page) : Choice {
+    HOME("Home", Page.HOME), SUBSCRIPTIONS("Subscriptions", Page.SUBSCRIPTIONS), EXPLORE("Explore", Page.EXPLORE),
+    SHORTS("Shorts", Page.SHORTS), LIVE("Live", Page.LIVE), LIBRARY("Library", Page.LIBRARY), SEARCH("Search", Page.SEARCH),
+}
+enum class HeroSpeed(override val label: String, val ms: Long) : Choice { OFF("Don't rotate", 0), SLOW("Every 15 s", 15000), NORMAL("Every 8 s", 8000), FAST("Every 5 s", 5000) }
+
+enum class RowSpacing(override val label: String, val bottom: androidx.compose.ui.unit.Dp) : Choice { COMPACT("Compact", 4.dp), NORMAL("Normal", 12.dp), ROOMY("Roomy", 28.dp) }
+enum class RowLength(override val label: String, val n: Int) : Choice { L10("10 videos", 10), L20("20 videos", 20), L30("30 videos", 30), L50("50 videos", 50), ALL("Everything", 1000) }
+enum class HeroSize(override val label: String, val fraction: Float) : Choice { COMPACT("Compact", 0.62f), NORMAL("Normal", 0.8f), FULL("Full screen", 0.97f) }
+enum class HeroSource(override val label: String) : Choice { DESIGN("Design's own"), RECOMMENDED("Recommended"), CONTINUE("Continue watching"), SUBSCRIPTIONS("New from subscriptions"), TRENDING("Trending") }
+enum class MinLength(override val label: String, val seconds: Int) : Choice { OFF("Show all", 0), M1("Hide under 1 min", 60), M3("Hide under 3 min", 180), M10("Hide under 10 min", 600), M20("Hide under 20 min", 1200) }
+
+/**
+ * Moods: a whole palette laid over the design (background, surfaces, accents, the backdrop's light). "Design's own"
+ * keeps each design's colors.
+ */
+enum class Mood(
+    override val label: String, val detail: String, val bg: Long, val surface: Long, val a1: Long, val a2: Long,
+    val backdrop: List<Long>, val light: Boolean = false,
+) : Choice {
+    DESIGN("Design's own", "Each design's colors", 0, 0, 0, 0, emptyList()),
+    MIDNIGHT("Midnight Violet", "Dusky violet and soft rose", 0xFF0B0A14, 0xFF17142A, 0xFFB69CFF, 0xFFFF7EB3, listOf(0xFF2B2050, 0xFF4A2C4F, 0xFF1B1530, 0xFF0B0A14)),
+    CRIMSON("Crimson Cinema", "Theater black with red light", 0xFF0A0708, 0xFF1A1214, 0xFFFF2D4B, 0xFFFF8A5B, listOf(0xFF3A0A14, 0xFF240A10, 0xFF120709, 0xFF0A0708)),
+    NEON("Neon Nights", "Electric pink and cyan", 0xFF07060F, 0xFF151127, 0xFFFF3DCB, 0xFF22E1FF, listOf(0xFF2A0A40, 0xFF0A2A40, 0xFF0F0A1F, 0xFF07060F)),
+    OCEAN("Ocean Deep", "Deep blue and teal", 0xFF04101A, 0xFF0C1E2C, 0xFF2EC5FF, 0xFF2BD9B0, listOf(0xFF06304A, 0xFF0A4A5A, 0xFF071A28, 0xFF04101A)),
+    FOREST("Forest Mist", "Moss green and fog", 0xFF07110C, 0xFF12201A, 0xFF5BE38C, 0xFFC8E86B, listOf(0xFF103A24, 0xFF22402A, 0xFF0C1C14, 0xFF07110C)),
+    SUNSET("Sunset Ember", "Warm orange into magenta", 0xFF120A0A, 0xFF231414, 0xFFFF8A3D, 0xFFFF4F8B, listOf(0xFF5A2410, 0xFF4A1430, 0xFF1F0E12, 0xFF120A0A)),
+    ARCTIC("Arctic Frost", "Icy blue on slate", 0xFF0E141B, 0xFF1A2430, 0xFF9AD8FF, 0xFFE4F1FF, listOf(0xFF24384C, 0xFF31475C, 0xFF16202B, 0xFF0E141B)),
+    NOIR("Mono Noir", "Black and white, nothing else", 0xFF000000, 0xFF141414, 0xFFFFFFFF, 0xFF9E9E9E, listOf(0xFF1E1E1E, 0xFF111111, 0xFF050505, 0xFF000000)),
+    GOLD("Royal Gold", "Navy night with gold", 0xFF070B18, 0xFF121A30, 0xFFE8B84A, 0xFFFFE29F, listOf(0xFF14214A, 0xFF2A2A40, 0xFF0C1226, 0xFF070B18)),
+    SAKURA("Sakura", "Plum night, blossom pink", 0xFF120A12, 0xFF22142A, 0xFFFF9EC7, 0xFFC9A7FF, listOf(0xFF3E1A3A, 0xFF4A2246, 0xFF1C0F1E, 0xFF120A12)),
+}
+
+/** How Home's For You is made. */
+enum class RecsMode(override val label: String) : Choice { LUMEN("Klio (YouTube + your history)"), YOUTUBE("YouTube's only") }
+
+/** The rows Home can show, in the listener's order. */
+enum class HomeRowKind(val label: String) {
+    CONTINUE("Continue watching"), FOR_YOU("For You"), BECAUSE("Because you watched…"), SHORTS("Shorts"), LIVE("Live from your subscriptions"),
+    SUBSCRIPTIONS("New from your subscriptions"), MORE_HOME("More from Home"), TRENDING("Trending"), MUSIC("Music"),
+    GAMING("Gaming"), NEWS("News"), SPORTS("Sports"), HISTORY("Watch history"), PLAYLISTS("Your playlists"),
+}
+
+/** Sidebar entries that can be shown or hidden. */
+enum class NavKind(val label: String, val page: Page) {
+    HOME("Home", Page.HOME), SHORTS("Shorts", Page.SHORTS), EXPLORE("Explore", Page.EXPLORE), LIVE("Live", Page.LIVE),
+    SUBSCRIPTIONS("Subscriptions", Page.SUBSCRIPTIONS), YOU("You", Page.YOU), LIBRARY("Library", Page.LIBRARY),
+    HISTORY("History", Page.HISTORY), SEARCH("Search", Page.SEARCH), SETTINGS("Settings", Page.SETTINGS),
+}
+
+/**
+ * Every Lumen TV setting, as live state: changing one redraws the app at once, and it's saved. Kept in plain shared
+ * preferences (one key each) so a new setting never breaks an old install.
+ */
+class LumenConfig(private val c: Context) {
+    private val p = c.getSharedPreferences("lumen_config", Context.MODE_PRIVATE)
+
+    private fun <T : Enum<T>> en(key: String, def: T, values: Array<T>) = mutableStateOf(values.firstOrNull { it.name == p.getString(key, def.name) } ?: def)
+    private fun bool(key: String, def: Boolean) = mutableStateOf(p.getBoolean(key, def))
+    private fun flt(key: String, def: Float) = mutableStateOf(p.getFloat(key, def))
+    private fun str(key: String, def: String) = mutableStateOf(p.getString(key, def) ?: def)
+
+    // Look
+    var accent by en("accent", Accent.THEME, Accent.values())
+    var background by en("background", BackgroundStyle.HERO, BackgroundStyle.values())
+    var backgroundDim by flt("bg_dim", 0.55f)
+    var corners by en("corners", Corners.ROUNDED, Corners.values())
+    var textSize by en("text_size", TextSize.M, TextSize.values())
+    var cardSize by en("card_size", CardSize.M, CardSize.values())
+    var titlePlace by en("title_place", TitlePlace.DESIGN, TitlePlace.values())
+    var focusStyle by en("focus_style", FocusStyle.RING, FocusStyle.values())
+    var focusGrow by en("focus_grow", FocusGrow.NORMAL, FocusGrow.values())
+    var animations by bool("animations", true)
+    var showClock by bool("clock", true)
+    var sidebarLabels by bool("sidebar_labels", true)
+
+    // Cards
+    var cardViews by bool("card_views", true)
+    var cardLikes by bool("card_likes", true)
+    var cardDislikes by bool("card_dislikes", true)
+    var cardDuration by bool("card_duration", true)
+    var cardProgress by bool("card_progress", true)
+    var cardChannel by bool("card_channel", true)
+    var shortsSquare by bool("shorts_square", true)
+
+    // Home
+    var greeting by bool("greeting", true)
+    var name by str("name", "")
+    var heroFollowsFocus by bool("hero_follows", true)
+    var heroSpeed by en("hero_speed", HeroSpeed.NORMAL, HeroSpeed.values())
+    var startPage by en("start_page", StartPage.HOME, StartPage.values())
+    var homeRows by str("home_rows", HomeRowKind.values().joinToString(",") { it.name })
+    var hiddenRows by str("hidden_rows", "GAMING,NEWS,SPORTS,HISTORY,PLAYLISTS")
+    var hiddenNav by str("hidden_nav", "")
+
+    // Home layout (more)
+    var heroOn by bool("hero_on", true)
+    var heroSize by en("hero_size", HeroSize.NORMAL, HeroSize.values())
+    var heroSource by en("hero_source", HeroSource.DESIGN, HeroSource.values())
+    var heroStats by bool("hero_stats", true)
+    var heroPlayButton by bool("hero_play", true)
+    var rowTitles by bool("row_titles", true)
+    var rowLength by en("row_length", RowLength.L30, RowLength.values())
+    var rowSpacing by en("row_spacing", RowSpacing.NORMAL, RowSpacing.values())
+    var seeAllButtons by bool("see_all", true)
+    var topSearch by bool("top_search", true)
+    var topAvatar by bool("top_avatar", true)
+    var topBell by bool("top_bell", true)
+
+    // What's shown (filters, everywhere)
+    var hideWatched by bool("hide_watched", false)
+    var hideShorts by bool("hide_shorts", false)
+    var hideLiveInFeeds by bool("hide_live", false)
+    var hideUpcoming by bool("hide_upcoming", false)
+    var minLength by en("min_length", MinLength.OFF, MinLength.values())
+    var blockedWords by str("blocked_words", "")
+
+    // Mood, profiles, recommendations, search
+    var mood by en("mood", Mood.DESIGN, Mood.values())
+    var welcomeScreen by bool("welcome", true)
+    var recs by en("recs", RecsMode.LUMEN, RecsMode.values())
+    var searchHideWatched by bool("search_hide_watched", true)
+    var recentSearches by str("recent_searches", "")
+    /** Accounts left out of "Who's watching?" and the profile switcher (by e-mail or name, one per line). */
+    var hiddenAccounts by str("hidden_accounts", "")
+
+    // Navigation & speed
+    var menuOnFocus by bool("menu_on_focus", true)
+    var hdPictures by bool("hd_pictures", true)
+
+    // Player & search
+    var sidePeek by bool("side_peek", LumenPrefs.sidePeek(c))
+    var upNextCount by flt("up_next", 20f)
+    var liveDictation by bool("live_dictation", true)
+    var dictationLanguage by str("dictation_lang", "")
+    var suggestions by bool("suggestions", true)
+
+    fun rowsInOrder(): List<HomeRowKind> {
+        val order = homeRows.split(',').mapNotNull { n -> HomeRowKind.values().firstOrNull { it.name == n } }.toMutableList()
+        // Rows added in a newer Lumen go in their natural place (after the row before them), not at the end.
+        HomeRowKind.values().forEachIndexed { i, k ->
+            if (k !in order) {
+                val after = HomeRowKind.values().take(i).lastOrNull { it in order }
+                order.add(if (after == null) 0 else order.indexOf(after) + 1, k)
+            }
+        }
+        return order
+    }
+    fun rowOn(r: HomeRowKind) = r.name !in hiddenRows.split(',')
+
+    /** What the filters depend on: rows filter again only when one of them changes. */
+    fun filterKey() = listOf(hideWatched, hideShorts, hideLiveInFeeds, hideUpcoming, minLength, blockedWords, rowLength, PageFilter.key())
+
+    /** A row's videos after Settings → What's shown (and the row length). */
+    /** Remembers a search (newest first, ten kept). */
+    fun rememberSearch(q: String) {
+        val list = listOf(q) + recentSearches.split('\n').filter { it.isNotBlank() && !it.equals(q, true) }
+        recentSearches = list.take(10).joinToString("\n"); save()
+    }
+
+    fun keep(list: List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video>, cap: Boolean = true): List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video> {
+        val words = blockedWords.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val min = minLength.seconds
+        val out = if (!hideWatched && !hideShorts && !hideLiveInFeeds && !hideUpcoming && min == 0 && words.isEmpty()) list else list.filter { v ->
+            !(hideWatched && v.percentWatched >= 90f) && !(hideShorts && v.isShorts) && !(hideLiveInFeeds && v.isLive) &&
+                !(hideUpcoming && v.isUpcoming) && !(min > 0 && !v.isLive && seconds(v.badge) in 1 until min) &&
+                (words.isEmpty() || words.none { w -> (v.title ?: "").lowercase().contains(w) || (v.author ?: "").lowercase().contains(w) })
+        }
+        val shown = PageFilter.apply(out) { seconds(it.badge) }
+        return if (cap && shown.size > rowLength.n) shown.take(rowLength.n) else shown
+    }
+
+    private fun seconds(badge: String?): Int {
+        val parts = badge?.trim()?.split(':')?.mapNotNull { it.toIntOrNull() } ?: return 0
+        if (parts.isEmpty() || parts.size > 3) return 0
+        return parts.fold(0) { a, n -> a * 60 + n }
+    }
+    fun navOn(n: NavKind) = n == NavKind.HOME || n == NavKind.SETTINGS || n.name !in hiddenNav.split(',')
+
+    /** Saves everything (called after each change). */
+    fun save() {
+        p.edit().apply {
+            putString("accent", accent.name); putString("background", background.name); putFloat("bg_dim", backgroundDim)
+            putString("corners", corners.name); putString("text_size", textSize.name); putString("card_size", cardSize.name)
+            putString("title_place", titlePlace.name); putString("focus_style", focusStyle.name); putString("focus_grow", focusGrow.name)
+            putBoolean("animations", animations); putBoolean("clock", showClock); putBoolean("sidebar_labels", sidebarLabels)
+            putBoolean("card_views", cardViews); putBoolean("card_likes", cardLikes); putBoolean("card_dislikes", cardDislikes)
+            putBoolean("card_duration", cardDuration); putBoolean("card_progress", cardProgress); putBoolean("card_channel", cardChannel)
+            putBoolean("shorts_square", shortsSquare); putBoolean("greeting", greeting); putString("name", name)
+            putBoolean("hero_follows", heroFollowsFocus); putString("hero_speed", heroSpeed.name); putString("start_page", startPage.name)
+            putString("home_rows", homeRows); putString("hidden_rows", hiddenRows); putString("hidden_nav", hiddenNav)
+            putBoolean("side_peek", sidePeek); putFloat("up_next", upNextCount); putBoolean("live_dictation", liveDictation)
+            putString("dictation_lang", dictationLanguage); putBoolean("suggestions", suggestions)
+            putBoolean("hero_on", heroOn); putString("hero_size", heroSize.name); putString("hero_source", heroSource.name)
+            putBoolean("hero_stats", heroStats); putBoolean("hero_play", heroPlayButton); putBoolean("row_titles", rowTitles)
+            putString("row_length", rowLength.name); putString("row_spacing", rowSpacing.name); putBoolean("see_all", seeAllButtons)
+            putBoolean("top_search", topSearch); putBoolean("top_avatar", topAvatar); putBoolean("top_bell", topBell)
+            putBoolean("hide_watched", hideWatched); putBoolean("hide_shorts", hideShorts); putBoolean("hide_live", hideLiveInFeeds)
+            putBoolean("hide_upcoming", hideUpcoming); putString("min_length", minLength.name); putString("blocked_words", blockedWords)
+            putBoolean("menu_on_focus", menuOnFocus); putBoolean("hd_pictures", hdPictures)
+            putString("mood", mood.name); putBoolean("welcome", welcomeScreen); putString("recs", recs.name)
+            putBoolean("search_hide_watched", searchHideWatched); putString("recent_searches", recentSearches); putString("hidden_accounts", hiddenAccounts)
+        }.apply()
+        LumenPrefs.setSidePeek(c, sidePeek)
+        LumenPrefs.setGreetingName(c, name)
+        LumenPrefs.setLiveDictation(c, liveDictation)
+        LumenPrefs.setDictationLanguage(c, dictationLanguage)
+    }
+
+    fun reset() { p.edit().clear().apply() }
+
+    /** The design's theme with these settings applied (accent, corners, focus). */
+    fun apply(design: LumenTheme): LumenTheme {
+        val m = mood.takeIf { it != Mood.DESIGN }
+        val base = if (m == null) design else design.copy(
+            background = Color(m.bg), surface = Color(m.surface), accent = Color(m.a1), accent2 = Color(m.a2),
+            backdrop = m.backdrop.map { Color(it) },
+            focusBrush = if (m == Mood.NOIR) Brush.linearGradient(listOf(Color.White, Color.White)) else Brush.linearGradient(listOf(Color(m.a1), Color(m.a2))),
+            selectedNavBg = if (m == Mood.NOIR) Color.White else Color(m.a1), selectedNavText = Color(0xFF0B0A10),
+            live = if (m == Mood.NOIR) Color(0xFFE0E0E0) else design.live,
+        )
+        val acc = accent.takeIf { it != Accent.THEME }
+        val a1 = acc?.let { Color(it.a) } ?: base.accent
+        val a2 = acc?.let { Color(it.b) } ?: base.accent2
+        val ring = when {
+            acc != null -> Brush.linearGradient(listOf(a1, a2))
+            else -> base.focusBrush
+        }
+        val bg = if (background == BackgroundStyle.BLACK) Color.Black else base.background
+        return base.copy(
+            accent = a1, accent2 = a2, focusBrush = ring, focusScale = focusGrow.scale,
+            cardCorner = base.cardCorner * corners.scale, background = bg,
+            selectedNavBg = if (acc != null && acc != Accent.WHITE) a1 else base.selectedNavBg,
+            selectedNavText = if (acc != null && acc != Accent.WHITE) Color.White else base.selectedNavText,
+        )
+    }
+}
+
+val LocalConfig = staticCompositionLocalOf<LumenConfig> { error("no config") }
+
+@Suppress("unused") private val keepDp = 0.dp

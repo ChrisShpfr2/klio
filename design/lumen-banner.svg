@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="1280" height="720">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B1433"/><stop offset="1" stop-color="#07060D"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="40" cy="170" r="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A5B" stop-opacity="0.6"/><stop offset="1" stop-color="#FF8A5B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cool" cx="300" cy="10" r="190" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6E5CFF" stop-opacity="0.7"/><stop offset="1" stop-color="#6E5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="40" y1="120" x2="100" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB36B"/><stop offset="0.45" stop-color="#FF5FA8"/><stop offset="1" stop-color="#6F8BFF"/>
+    </linearGradient>
+    <linearGradient id="word" x1="120" y1="0" x2="290" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCD3FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#bg)"/>
+  <rect width="320" height="180" fill="url(#warm)"/>
+  <rect width="320" height="180" fill="url(#cool)"/>
+  <g transform="translate(16 36)">
+    <path d="M33.2,70.8 A26,26 0 1 1 74.8,70.8" fill="none" stroke="url(#ring)" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M47,42.6 Q47,38.6 50.5,40.6 L67.6,50.5 Q71,52.5 67.6,54.5 L50.5,64.4 Q47,66.4 47,62.4 Z" fill="#FFFFFF" transform="translate(0 1.5)"/>
+  </g>
+  <text x="122" y="102" font-family="Avenir Next, Helvetica Neue, Arial" font-weight="600" font-size="48" fill="url(#word)" letter-spacing="1">Lumen</text>
+  <text x="125" y="128" font-family="Avenir Next, Helvetica Neue, Arial" font-weight="500" font-size="17" fill="#B9B0E0" letter-spacing="6">TV</text>
+</svg>

@@ -1,0 +1,227 @@
+package com.liskovsoft.smartyoutubetv2.tv.lumen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video
+
+/**
+ * Design 6, "Gallery" (by Klio). No rows to swipe through sideways:
+ * - **Top bar**: the logo and the places (Home, Explore, Subscriptions…), switching as you land on them.
+ * - **Category tabs** under it: All first, then every Home row from Settings → Home (For You, Subscriptions, Trending…).
+ * - **One tile gallery** fills the rest: four videos across (six Shorts), going down — it keeps loading as you go.
+ *   All mixes every category: For You leads, the others take turns, nothing twice.
+ * - The filter bar (and Refresh) sits between the tabs and the gallery.
+ */
+@Composable
+fun GalleryDesign() {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val tabs = remember { FocusRequester() }
+    Box(Modifier.fillMaxSize().background(t.background)) {
+        Box(Modifier.fillMaxSize().cached().background(Brush.verticalGradient(0f to t.backdrop.first().copy(alpha = 0.55f), 0.45f to t.background)))
+        Column(Modifier.fillMaxSize()) {
+            GalleryTop(tabs)
+            Box(Modifier.weight(1f).leftEdge { runCatching { tabs.requestFocus() } }) {
+                when (s.page) {
+                    Page.HOME -> GalleryHome()
+                    Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.BELOW, gallery = true)
+                    Page.SEARCH -> SearchPage()
+                    Page.SETTINGS -> SettingsPage()
+                    Page.SHORTS -> ShortsGrid()
+                    Page.SUBSCRIPTIONS -> SubscriptionsPage(CardStyle.BELOW)
+                    Page.YOU -> YouPage(CardStyle.BELOW)
+                    Page.LIBRARY -> LibraryPage(CardStyle.BELOW)
+                    Page.LIVE -> LivePage(CardStyle.LIVE)
+                    Page.HISTORY -> HistoryPage(CardStyle.BELOW)
+                    Page.CHANNEL -> ChannelPage(CardStyle.BELOW)
+                }
+            }
+        }
+    }
+}
+
+private val GALLERY_ICON_ONLY = setOf(NavKind.HISTORY, NavKind.SEARCH, NavKind.SETTINGS, NavKind.YOU)
+
+@Composable
+private fun GalleryTop(current: FocusRequester) {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val cfg = LocalConfig.current
+    val items = navEntries().sortedBy { it.kind in GALLERY_ICON_ONLY }
+    val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind ?: NavKind.HOME
+    Row(Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        KlioMark(24.dp)
+        Spacer(Modifier.width(28.dp))
+        Row(Modifier.menuEnter(current), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            items.forEach { n ->
+                val sel = n.kind == on
+                val m = if (sel) Modifier.focusRequester(current) else Modifier
+                Focusable(m, selectOnFocus = cfg.menuOnFocus && !sel, onClick = { s.go(n.kind.page) }) { f ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.clip(CircleShape).background(if (f) t.selectedNavBg else Color.Transparent).padding(horizontal = if (n.kind in GALLERY_ICON_ONLY) 10.dp else 14.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (n.kind in GALLERY_ICON_ONLY) Icon(n.icon, 19.dp, if (f) t.selectedNavText else if (sel) t.text else t.textDim)
+                            else T(n.kind.label, 16.sp, if (f) t.selectedNavText else if (sel) t.text else t.textDim, if (sel) FontWeight.Bold else FontWeight.Medium)
+                        }
+                        // The page you're on: a short line under it.
+                        Box(Modifier.padding(top = 3.dp).width(18.dp).height(3.dp).clip(CircleShape).background(if (sel) t.accent else Color.Transparent))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Clock()
+        RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
+        if (cfg.topAvatar) { Spacer(Modifier.width(12.dp)); ProfileButton(38.dp) }
+    }
+}
+
+/** A category tab's short name. */
+private fun HomeRowKind.tabLabel() = when (this) {
+    HomeRowKind.CONTINUE -> "Continue"; HomeRowKind.BECAUSE -> "Because you watched"; HomeRowKind.LIVE -> "Live now"
+    HomeRowKind.SUBSCRIPTIONS -> "Subscriptions"; HomeRowKind.MORE_HOME -> "More"; HomeRowKind.HISTORY -> "History"
+    HomeRowKind.PLAYLISTS -> "Playlists"; else -> label
+}
+
+/** What All mixes, and how many each category puts in per turn (For You leads). */
+private val ALL_WEIGHT = mapOf(
+    HomeRowKind.FOR_YOU to 3, HomeRowKind.SUBSCRIPTIONS to 2, HomeRowKind.BECAUSE to 1, HomeRowKind.LIVE to 1,
+    HomeRowKind.MORE_HOME to 1, HomeRowKind.TRENDING to 1, HomeRowKind.MUSIC to 1, HomeRowKind.GAMING to 1,
+    HomeRowKind.NEWS to 1, HomeRowKind.SPORTS to 1,
+)
+
+/** Takes turns over the lists (each giving its weight per turn), keeping the first copy of each video. */
+fun interleave(lists: List<Pair<List<Video>, Int>>): List<Video> {
+    val its = lists.map { it.first.iterator() to it.second }
+    val seen = HashSet<String>()
+    val out = ArrayList<Video>()
+    var any = true
+    while (any) {
+        any = false
+        its.forEach { (it, w) ->
+            var n = 0
+            while (n < w && it.hasNext()) {
+                val v = it.next()
+                val id = v.videoId ?: v.playlistId ?: v.title ?: continue
+                if (seen.add(id)) { out += v; n++ }
+            }
+            if (it.hasNext()) any = true
+        }
+    }
+    return out
+}
+
+@Composable
+private fun GalleryHome() {
+    val s = LocalState.current
+    val cfg = LocalConfig.current
+    val kinds = cfg.rowsInOrder().filter { cfg.rowOn(it) }
+    // Every category's videos (each loads its own feed once; All needs them all anyway).
+    val all = kinds.associateWith { sectionVideos(it).second }
+    // Only categories with something in them (they appear as their feeds arrive).
+    val shownKinds = kinds.filter { all[it].orEmpty().isNotEmpty() }
+    var catName by rememberSaveable { mutableStateOf<String?>(null) }
+    val cat = catName?.let { n -> shownKinds.firstOrNull { it.name == n } }
+    val home = s.feed("home") { LumenData.home() }
+    LaunchedEffect(all[HomeRowKind.FOR_YOU]?.firstOrNull()?.videoId) { if (s.heroDefault == null) s.heroDefault = all[HomeRowKind.FOR_YOU]?.firstOrNull() }
+
+    val raw = if (cat == null) interleave(kinds.mapNotNull { k -> ALL_WEIGHT[k]?.let { w -> all[k].orEmpty().filter { !it.isShorts } to w } }) else all[cat].orEmpty()
+    val videos = remember(raw, cfg.filterKey()) { cfg.keep(raw.distinctBy { it.videoId ?: it.playlistId ?: it.title }, cap = false) }
+    val shorts = cat == HomeRowKind.SHORTS
+    val cols = if (shorts) 6 else 4
+
+    Column(Modifier.fillMaxSize()) {
+        val current = remember { FocusRequester() }
+        LazyRow(Modifier.menuEnter(current), contentPadding = PaddingValues(horizontal = Space.page, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            item(key = "all") { Pill("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != null) { catName = null } }
+            items(shownKinds, key = { it.name }) { k -> Pill(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != k) { catName = k.name } }
+        }
+        Spacer(Modifier.height(8.dp))
+        val filters = remember { FocusRequester() }
+        FilterBar(galleryUp(current), onRefresh = { s.refreshRecs() }, first = filters)
+        Spacer(Modifier.height(14.dp))
+        val grid = rememberLazyGridState()
+        LaunchedEffect(catName) { runCatching { grid.scrollToItem(0) } }
+        // The first tile takes focus when Home opens (not when you're moving through the tabs).
+        val firstTile = remember { FocusRequester() }
+        var focusedOnce by remember { mutableStateOf(false) }
+        if (!focusedOnce && videos.isNotEmpty()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); if (FocusGate.auto) runCatching { firstTile.requestFocus() }; focusedOnce = true }
+        LazyVerticalGrid(
+            GridCells.Fixed(cols), state = grid, modifier = Modifier.weight(1f).upWithinList(grid, upTo = filters),
+            contentPadding = PaddingValues(start = Space.page, end = Space.page, top = 6.dp, bottom = 60.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(26.dp),
+        ) {
+            when {
+                videos.isEmpty() && home.loading.value -> item(span = { GridItemSpan(cols) }) { Loading() }
+                videos.isEmpty() && !LumenData.signedIn && cat != null -> item(span = { GridItemSpan(cols) }) { SignInHint() }
+                videos.isEmpty() -> item(span = { GridItemSpan(cols) }) { Empty(if (PageFilter.active) "Nothing matches these filters" else "Nothing here yet") }
+                else -> items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
+                    if (i >= videos.size - 8) LaunchedEffect(videos.size) { loadMore(s, cat) }
+                    val v = videos[i]
+                    val m = if (i == 0) Modifier.focusRequester(firstTile) else Modifier
+                    if (shorts || v.isShorts) ShortCard(v, 180.dp, onFocus = { s.focused = it }, modifier = m)
+                    else VideoCard(v, 270.dp, CardStyle.BELOW, m, onFocus = { s.focused = it }, showMeta = true)
+                }
+            }
+        }
+    }
+}
+
+/** Up from the filter bar goes to the category tabs (the one you're on), wherever you are along the bar. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun galleryUp(tabs: FocusRequester): Modifier = Modifier.focusProperties {
+    exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Up) tabs else FocusRequester.Default }
+}.focusGroup()
+
+/** The next page of what the gallery shows (All: YouTube's Home and your subscriptions). */
+private fun loadMore(s: LumenState, cat: HomeRowKind?) {
+    fun last(key: String) = s.feedRows(key).lastOrNull()?.let { s.more(key, it) }
+    when (cat) {
+        null -> { last("home"); last("subs") }
+        HomeRowKind.FOR_YOU, HomeRowKind.MORE_HOME -> last("home")
+        HomeRowKind.SUBSCRIPTIONS -> last("subs")
+        HomeRowKind.SHORTS -> last("shorts")
+        HomeRowKind.HISTORY -> s.feedRows("history").firstOrNull()?.let { s.more("history", it) }
+        HomeRowKind.TRENDING, HomeRowKind.MUSIC, HomeRowKind.GAMING, HomeRowKind.NEWS, HomeRowKind.SPORTS -> last("hub:" + cat.name)
+        else -> Unit
+    }
+}
