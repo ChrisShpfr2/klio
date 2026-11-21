@@ -123,4 +123,22 @@ object KlioPlayerDefaults {
         c.getSharedPreferences("lumen_config", android.content.Context.MODE_PRIVATE).edit().putBoolean("side_peek", false).apply()
         p.edit().putBoolean("side_peek", false).putBoolean("player_defaults_v1", true).apply()
     }
+
+    /**
+     * 4K first: the player asks for 2160p60 (VP9) whenever the TV can decode it (the Fire TV 4K Max's MediaTek VP9 and
+     * AV1 decoders go to 3840 × 2176), and YouTube's next best when a video has no 4K (the selector takes the closest
+     * format at or below the one asked for). Set once per profile, over any earlier choice or preset.
+     */
+    @JvmStatic
+    fun best4k(c: android.content.Context) {
+        val p = c.getSharedPreferences("lumen_prefs", android.content.Context.MODE_PRIVATE)
+        if (p.getBoolean("player_4k_v2", false)) return
+        runCatching {
+            val d = com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c)
+            val fourK = com.liskovsoft.sharedutils.helpers.DeviceHelpers.isVP9ResolutionSupported(2160)
+            d.setFormat(if (fourK) com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.VIDEO_4K_VP9_60 else d.defaultVideoFormat)
+            android.util.Log.w("KlioPlayer", "video format set: 4K=$fourK")
+        }
+        p.edit().putBoolean("player_4k_v2", true).apply()
+    }
 }

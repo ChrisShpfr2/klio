@@ -177,6 +177,7 @@ class LumenActivity : ComponentActivity() {
         // The settings of the profile in use (switched elsewhere, e.g. in SmartTube's settings).
         ProfileSettings.sync(this)
         KlioPlayerDefaults.apply(this)
+        KlioPlayerDefaults.best4k(this)
         BtcTicker.load(this)
         state = LumenState(this)
         current = this
