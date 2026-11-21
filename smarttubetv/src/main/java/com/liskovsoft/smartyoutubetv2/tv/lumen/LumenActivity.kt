@@ -51,7 +51,7 @@ class LumenState(private val activity: LumenActivity) {
     var page by mutableStateOf(config.startPage.page)
     /** Bumped when the account changes (sign in, switch, sign out): pictures and feeds follow. */
     var accountTick by mutableStateOf(0)
-    var hub by mutableStateOf(Hub.MUSIC)
+    var hub by mutableStateOf(Hub.TRENDING)
     var tab by mutableStateOf(0)
     var focused by mutableStateOf<Video?>(null)
     /** The Apple TV-style quick settings (≡ on the remote). */
@@ -70,7 +70,7 @@ class LumenState(private val activity: LumenActivity) {
     private var beforeChannel = Page.HOME
     /** The profile switcher (the account picture) and the welcome screen (who's watching?). */
     var profilesOpen by mutableStateOf(false)
-    var welcome by mutableStateOf(config.welcomeScreen)
+    var welcome by mutableStateOf(config.welcomeScreen && !LumenActivity.skipWelcome.also { LumenActivity.skipWelcome = false })
 
     fun openChannel(v: Video) {
         if (page != Page.CHANNEL) beforeChannel = page
@@ -90,6 +90,8 @@ class LumenState(private val activity: LumenActivity) {
     /** Whether the design's main menu (sidebar / top tabs) has focus, and how to put focus there (Back from a page). */
     var navFocused by mutableStateOf(false)
     var focusNav: (() -> Unit)? = null
+    /** Puts focus in the page (its start, or where you were); set by the page area of each design. */
+    var focusContent: (() -> Boolean)? = null
     /** When "Press Back again to exit" was shown (0 = not showing). */
     var exitHintAt by mutableStateOf(0L)
 
@@ -123,7 +125,12 @@ class LumenState(private val activity: LumenActivity) {
 
     /** Loads a feed again now (its old rows stay on screen until the new ones arrive). */
     fun refresh(key: String) { feeds[key]?.let { it.job?.cancel(); it.job = null; start(it) } }
-    fun refreshAll() { feeds.values.forEach { it.job?.cancel(); it.job = null } }
+    /** Everything loads again now (another account): the old rows go, so nothing of the last profile stays on screen. */
+    /** The feeds Refresh is reloading (its icon turns until they're in). */
+    var refreshKeys by mutableStateOf<List<String>>(emptyList())
+    fun isRefreshing() = refreshKeys.any { feeds[it]?.loading?.value == true }
+    fun refreshFeeds(vararg keys: String) { refreshKeys = keys.toList(); keys.forEach { refresh(it) } }
+    fun refreshAll() { feeds.values.forEach { it.job?.cancel(); it.job = null; it.rows.value = emptyList(); start(it) } }
 
     /** Loads the next page of a row in place. */
     fun more(key: String, row: Row) {
@@ -167,7 +174,12 @@ class LumenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (LumenPrefs.design(this) == Design.CLASSIC) { openClassic(); return }
+        // The settings of the profile in use (switched elsewhere, e.g. in SmartTube's settings).
+        ProfileSettings.sync(this)
+        KlioPlayerDefaults.apply(this)
+        BtcTicker.load(this)
         state = LumenState(this)
+        current = this
         LumenExplore.init(this)
         Quick.load(this)
         Quick.applyWindow(this)
@@ -183,9 +195,10 @@ class LumenActivity : ComponentActivity() {
             com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter.ExternalOpener { ctx, id, item -> openChannelFrom(ctx, id, item) }
         handleIntent(intent)
         // Signing in (or switching / signing out) reloads every feed and the account picture.
-        runCatching {
+        if (!listening) runCatching {
+            listening = true
             com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().signInService.addOnAccountChange {
-                runOnUiThread { state.refreshAll(); state.accountTick++ }
+                current?.let { a -> a.runOnUiThread { a.accountChanged() } }
             }
         }
         lastSigned = LumenData.signedIn
@@ -195,6 +208,18 @@ class LumenActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent?) {
         super.onNewIntent(intent)
         handleIntent(intent)
+    }
+
+    /**
+     * Another profile: its own settings load (Klio starts again as that profile, straight to its Home), or — same
+     * settings — every feed loads again at once.
+     */
+    fun accountChanged() {
+        if (!::state.isInitialized || isFinishing || isDestroyed) return
+        lastSigned = LumenData.signedIn
+        lastAccounts = LumenData.accountsSignature
+        if (ProfileSettings.sync(this)) { skipWelcome = true; recreate(); return }
+        state.refreshAll(); state.accountTick++
     }
 
     /** Klio's search, with the field ready (the remote's mic key, or the search key). */
@@ -216,6 +241,11 @@ class LumenActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The Klio screen in front (the account listener is added once and talks to it). */
+        @Volatile var current: LumenActivity? = null
+        private var listening = false
+        /** Set before Klio starts again for another profile: straight to Home, no "Who's watching?". */
+        @Volatile var skipWelcome = false
         const val EXTRA_CHANNEL = "lumen_channel"
         const val EXTRA_SEARCH = "lumen_search"
         const val EXTRA_TITLE = "lumen_channel_title"
@@ -242,6 +272,7 @@ class LumenActivity : ComponentActivity() {
         super.onResume()
         // As SmartTube's own screens do: the view stack knows Lumen is on top (the player returns here).
         runCatching { ViewManager.instance(this).addTop(this) }
+        if (::state.isInitialized) current = this
         if (::state.isInitialized) {
             // Back from the player: what was watched moves to the front of Continue watching.
             state.refresh("history")
@@ -251,7 +282,7 @@ class LumenActivity : ComponentActivity() {
             // Back from signing in: everything reloads as the account.
             val signed = LumenData.signedIn
             val accs = LumenData.accountsSignature
-            if (signed != lastSigned || accs != lastAccounts) { lastSigned = signed; lastAccounts = accs; state.refreshAll(); state.accountTick++ }
+            if (signed != lastSigned || accs != lastAccounts) { accountChanged(); return }
             if (LumenPrefs.design(this) != state.design) state.design = LumenPrefs.design(this)
             // A newer Klio on GitHub? (at most every three hours; downloads it, then asks)
             lifecycleScope.launch { KlioUpdater.check(this@LumenActivity) }
@@ -302,8 +333,8 @@ class LumenActivity : ComponentActivity() {
                 if (state.page == Page.HOME && state.tab == 0) state.exitHintAt = System.currentTimeMillis()
                 return true
             }
-            if (state.page != Page.HOME) { state.go(Page.HOME); return true }
-            if (state.tab != 0) { state.tab = 0; return true }
+            // In the menu on another page: Home, with focus on its first video (as when Klio starts).
+            if (state.page != Page.HOME || state.tab != 0) { FocusGate.byClick(); state.go(Page.HOME); return true }
             if (System.currentTimeMillis() - state.exitHintAt < 3000) { finish(); return true }
             state.exitHintAt = System.currentTimeMillis()
             return true
@@ -317,6 +348,7 @@ class LumenActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (current === this) current = null
         if (isFinishing) runCatching { ViewManager.instance(this).removeTop(this) }
     }
 }
@@ -367,6 +399,8 @@ private fun LumenRootInner(state: LumenState) {
                         Design.ORBIT -> OrbitDesign()
                         Design.STUDIO -> StudioDesign()
                         Design.GALLERY -> GalleryDesign()
+                        Design.MOSAIC -> MosaicDesign()
+                        Design.SPOTLIGHT -> SpotlightDesign()
                         else -> GlassDesign()
                     }
                 }
@@ -375,6 +409,8 @@ private fun LumenRootInner(state: LumenState) {
             if (!state.welcome) UpdatePrompt()
             if (state.welcome) WelcomeScreen { state.welcome = false }
             ExitHint(state)
+            // The BTC price window (drawn here when the quick-settings service, which shows it over every app, is off).
+            if (BtcTicker.on && LumenQuickService.instance == null) Box(Modifier.fillMaxSize().padding(top = 20.dp, end = 24.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) { BtcTickerCard() }
             BrightnessLayer()
             QuickSettingsPanel(state.quickOpen) { state.quickOpen = false }
         }

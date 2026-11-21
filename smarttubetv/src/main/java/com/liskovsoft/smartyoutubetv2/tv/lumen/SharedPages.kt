@@ -149,7 +149,7 @@ fun FeedGrid(key: String, columns: Int, style: CardStyle, shorts: Boolean = fals
         PageTitle("Subscriptions", if (LumenData.signedIn) null else "Sign in to see your subscriptions")
         ChannelBubbles()
         Spacer(Modifier.height(10.dp))
-        FilterBar(onRefresh = { st.refresh("subs") })
+        FilterBar(onRefresh = { st.refreshFeeds("subs") })
         Spacer(Modifier.height(10.dp))
         FeedGrid("subs", 3, style) { LumenData.subscriptions() }
     }

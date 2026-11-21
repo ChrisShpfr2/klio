@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,7 +104,7 @@ private fun CineSidebar(modifier: Modifier, current: androidx.compose.ui.focus.F
     val cfg = LocalConfig.current
     val items = navEntries()
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
-    Column(modifier.background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 22.dp).menuEnter(current, nav = true)) {
+    Column(modifier.background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 22.dp).menuEnter(current, nav = true, side = true)) {
         Box(Modifier.padding(start = 8.dp, bottom = 18.dp)) { RedLogo(30.dp) }
         items.forEach { n -> SideItem(if (cfg.sidebarLabels) n.kind.label else "", n.icon, n.kind.page == on, compact = true, modifier = if (n.kind.page == on) Modifier.focusRequester(current) else Modifier) { s.go(n.kind.page) } }
         Spacer(Modifier.weight(1f))
@@ -154,7 +156,7 @@ private fun CineHome(list: androidx.compose.foundation.lazy.LazyListState) {
     }
 }
 
-/** For you: the rotating hero (five top picks, a new one every 8 seconds, dots), Live from your subscriptions, the rest. */
+/** For you: the rotating hero (random picks from the feed, ◀ ▶ to browse), Live from your subscriptions, the rest. */
 @Composable
 private fun CineForYou(list: androidx.compose.foundation.lazy.LazyListState) {
     val s = LocalState.current
@@ -163,13 +165,7 @@ private fun CineForYou(list: androidx.compose.foundation.lazy.LazyListState) {
     val home = s.feed("home") { LumenData.home() }
     val subs = s.feed("subs") { LumenData.subscriptions() }
     val cfg = LocalConfig.current
-    val (pickTitle, pickList) = heroPick("Recommended for you", forYouVideos())
-    val picks = pickList.filter { !it.isShorts }.take(5)
-    var index by remember { mutableIntStateOf(0) }
-    val speed = LocalConfig.current.heroSpeed
-    LaunchedEffect(picks.size, speed) { while (picks.isNotEmpty() && speed.ms > 0) { delay(speed.ms); index = (index + 1) % picks.size } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val hero = picks.getOrNull(index)
     val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(bottom = 60.dp)) {
         if (cfg.heroOn) item(key = "hero", contentType = "hero") { CineHero(Modifier.scrollTopOnFocus(list, scope)) }
@@ -192,12 +188,27 @@ private fun CineHero(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val cfg = LocalConfig.current
     val home = s.feed("home") { LumenData.home() }
-    val (pickTitle, pickList) = heroPick("Recommended for you", forYouVideos())
-    val picks = pickList.filter { !it.isShorts }.take(5)
-    var index by remember { mutableIntStateOf(0) }
+    val (pickTitle, pickList) = heroPick("Picked from your feed", forYouVideos())
+    // Six picks drawn at random from the whole feed below (not just its first videos), drawn again on Refresh and for
+    // another profile. They're drawn once the feed has enough in it, so they don't change while it loads.
+    val pool = (pickList + home.rows.value.flatMap { it.videos }).filter { !it.isShorts && !it.isUpcoming && it.videoId != null }.distinctBy { it.videoId }
+    val ready = pool.size >= 12 || !home.loading.value
+    val picks = remember(ready, s.refreshKeys, s.accountTick) { if (ready) pool.take(60).shuffled().take(6) else pool.take(5) }
+    var index by remember(picks) { mutableIntStateOf(0) }
     val speed = cfg.heroSpeed
-    LaunchedEffect(picks.size, speed) { while (picks.isNotEmpty() && speed.ms > 0) { delay(speed.ms); index = (index + 1) % picks.size } }
+    // A new one every few seconds; moving by hand starts the wait again.
+    LaunchedEffect(picks, speed, index) { if (picks.size > 1 && speed.ms > 0) { delay(speed.ms); index = (index + 1) % picks.size } }
     val hero = picks.getOrNull(index)
+    // ◀ ▶ on Play now go through the picks (◀ on the first one still opens the menu).
+    val browse = Modifier.onKeyEvent { e ->
+        val k = e.nativeKeyEvent
+        if (k.action != android.view.KeyEvent.ACTION_DOWN || picks.size < 2) false
+        else when (k.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { index = (index + 1) % picks.size; true }
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (index > 0) { index -= 1; true } else false
+            else -> false
+        }
+    }
     // Back up into the hero: the list goes all the way to the top (the tabs above stay reachable).
     Box(Modifier.fillMaxWidth().height(520.dp * cfg.heroSize.fraction).then(modifier)) {
         Crossfade(hero, Modifier.cached(), animationSpec = tween(if (cfg.animations) 600 else 0), label = "cineHero") { h ->
@@ -218,7 +229,7 @@ private fun CineHero(modifier: Modifier = Modifier) {
             val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
             var focusedOnce by remember { androidx.compose.runtime.mutableStateOf(false) }
             if (hero != null && !focusedOnce) LaunchedEffect(Unit) { delay(200); if (FocusGate.auto) runCatching { playFocus.requestFocus() }; focusedOnce = true }
-            if (hero != null && cfg.heroPlayButton) Focusable(Modifier.focusRequester(playFocus).focusProperties { up = CineTabs.focus }, onClick = { LumenData.play(ctx, hero) }) { f ->
+            if (hero != null && cfg.heroPlayButton) Focusable(Modifier.focusRequester(playFocus).focusProperties { up = CineTabs.focus }.then(browse), onClick = { LumenData.play(ctx, hero) }) { f ->
                 Row(
                     Modifier.focusLook(f, 30.dp, ring = false).clip(CircleShape).background(Color.White)
                         .then(if (f) Modifier.border(3.dp, Color(0x99FFFFFF), CircleShape) else Modifier).padding(horizontal = 22.dp, vertical = 11.dp),
@@ -226,8 +237,10 @@ private fun CineHero(modifier: Modifier = Modifier) {
                 ) { Icon(LumenIcons.Play, 18.dp, Color.Black); Spacer(Modifier.width(8.dp)); T("Play now", 16.sp, Color.Black, FontWeight.SemiBold) }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (picks.size > 1) { Icon(LumenIcons.Chevron, 14.dp, Color(0x99FFFFFF), Modifier.graphicsLayer { rotationZ = 180f }); Spacer(Modifier.width(4.dp)) }
             picks.indices.forEach { i -> Box(Modifier.size(if (i == index) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (i == index) Color.White else Color(0x66FFFFFF))) }
+            if (picks.size > 1) { Spacer(Modifier.width(4.dp)); Icon(LumenIcons.Chevron, 14.dp, Color(0x99FFFFFF)) }
         }
     }
 }

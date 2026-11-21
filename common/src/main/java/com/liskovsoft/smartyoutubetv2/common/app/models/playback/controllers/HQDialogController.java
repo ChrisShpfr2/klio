@@ -47,7 +47,7 @@ public class HQDialogController extends BasePlayerController {
         fitVideoIntoDialog();
 
         addQualityCategories();
-        addAudioLanguage();
+        addAudioTracks();
         addPresetsCategory();
         addVideoZoomCategory();
         addNetworkEngine();
@@ -71,19 +71,62 @@ public class HQDialogController extends BasePlayerController {
         List<FormatItem> videoFormats = getPlayer().getVideoFormats();
         String videoFormatsTitle = getContext().getString(R.string.title_video_formats);
 
-        List<FormatItem> audioFormats = getPlayer().getAudioFormats();
-        String audioFormatsTitle = getContext().getString(R.string.title_audio_formats);
-
         addCategoryInt(OptionCategory.from(
                 VIDEO_FORMATS_ID,
                 OptionCategory.TYPE_RADIO_LIST,
                 videoFormatsTitle,
                 UiOptionItem.from(videoFormats, this::selectFormatOption, getContext().getString(R.string.option_disabled))));
+    }
+
+    /**
+     * Klio: audio as YouTube offers it — the original, or a dub in one of the languages this video has. (The best
+     * format is picked by itself; no codec or bitrate list.)
+     */
+    private void addAudioTracks() {
+        if (getPlayer() == null) {
+            return;
+        }
+
+        java.util.LinkedHashMap<String, Boolean> dubs = new java.util.LinkedHashMap<>(); // language -> auto-dubbed
+        String original = null;
+
+        for (FormatItem format : getPlayer().getAudioFormats()) {
+            String lang = format != null ? format.getLanguage() : null;
+            if (lang == null) {
+                continue;
+            }
+            String code = lang.split(" ")[0].split("-")[0].toLowerCase();
+            if (lang.contains("(original")) {
+                original = code;
+            } else if (lang.contains("(dubbed") && !dubs.containsKey(code)) {
+                dubs.put(code, lang.contains("dubbed-auto"));
+            }
+        }
+
+        String current = getPlayerData().getAudioLanguage();
+        boolean dubbed = current != null && dubs.containsKey(current);
+        List<OptionItem> options = new java.util.ArrayList<>();
+        String originalName = original != null ? " (" + new java.util.Locale(original).getDisplayLanguage() + ")" : "";
+        options.add(UiOptionItem.from("Original" + originalName, option -> setAudio(""), !dubbed));
+
+        for (java.util.Map.Entry<String, Boolean> dub : dubs.entrySet()) {
+            String name = new java.util.Locale(dub.getKey()).getDisplayLanguage();
+            options.add(UiOptionItem.from("Dubbed: " + name + (dub.getValue() ? " (auto-dubbed)" : ""),
+                    option -> setAudio(dub.getKey()), dub.getKey().equals(current)));
+        }
+
         addCategoryInt(OptionCategory.from(
                 AUDIO_FORMATS_ID,
                 OptionCategory.TYPE_RADIO_LIST,
-                audioFormatsTitle,
-                UiOptionItem.from(audioFormats, this::selectFormatOption, getContext().getString(R.string.option_disabled))));
+                dubs.isEmpty() ? "Audio (original only)" : "Audio",
+                options));
+    }
+
+    private void setAudio(String language) {
+        getPlayerData().setAudioLanguage(language);
+        if (getPlayer() != null) {
+            getPlayer().restartEngine();
+        }
     }
 
     private void selectFormatOption(OptionItem option) {

@@ -78,8 +78,8 @@ enum class RecsMode(override val label: String) : Choice { YOUTUBE("YouTube's ow
 
 /** The rows Home can show, in the listener's order. */
 enum class HomeRowKind(val label: String) {
-    CONTINUE("Continue watching"), FOR_YOU("For You"), BECAUSE("Because you watched…"), SHORTS("Shorts"), LIVE("Live from your subscriptions"),
-    SUBSCRIPTIONS("New from your subscriptions"), MORE_HOME("More from Home"), TRENDING("Trending"), MUSIC("Music"),
+    CONTINUE("Continue watching"), FOR_YOU("For You"), NEW_TO_YOU("New to you"), EXPLORE("Explore"), BECAUSE("Because you watched…"), SHORTS("Shorts"), LIVE("Live from your subscriptions"),
+    SUBSCRIPTIONS("New from your subscriptions"), MORE_HOME("More from Home"), TRENDING("Trending"),
     GAMING("Gaming"), NEWS("News"), SPORTS("Sports"), HISTORY("Watch history"), PLAYLISTS("Your playlists"),
 }
 
@@ -174,10 +174,14 @@ class LumenConfig(private val c: Context) {
     /** The mood being edited, shown live everywhere until it's saved or dropped (not saved). */
     var previewMood by mutableStateOf<CustomMood?>(null)
 
-    fun homeView(d: Design) = if (d.name in galleryDesigns.split(',')) HomeView.GALLERY else HomeView.ROWS
+    /** Mosaic and Spotlight are their own layout unless rows were chosen for them ("-NAME" in the list). */
+    private fun ownLayout(d: Design) = d == Design.MOSAIC || d == Design.SPOTLIGHT
+    fun homeView(d: Design) = if (ownLayout(d)) (if ("-" + d.name in galleryDesigns.split(',')) HomeView.ROWS else HomeView.GALLERY)
+        else if (d.name in galleryDesigns.split(',')) HomeView.GALLERY else HomeView.ROWS
     fun setHomeView(d: Design, v: HomeView) {
         val set = galleryDesigns.split(',').filter { it.isNotBlank() }.toMutableSet()
-        if (v == HomeView.GALLERY) set += d.name else set -= d.name
+        if (ownLayout(d)) { if (v == HomeView.ROWS) set += "-" + d.name else set -= "-" + d.name }
+        else if (v == HomeView.GALLERY) set += d.name else set -= d.name
         galleryDesigns = set.joinToString(","); save()
     }
     fun moods(): List<CustomMood> = runCatching {

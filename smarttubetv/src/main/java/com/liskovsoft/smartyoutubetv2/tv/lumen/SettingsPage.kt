@@ -263,7 +263,7 @@ private fun LazyListScope.designSection() {
             LazyRow(contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(Design.values().toList()) { d -> DesignCard(d, s.design == d) { LumenPrefs.setDesign(ctx, d); s.design = d; if (d == Design.CLASSIC) (ctx as? LumenActivity)?.recreate() } }
             }
-            T("Each design has its own layout and logic: Glass Hero (sidebar, hero, Side Peek), Cinematic (top tabs, rotating hero), Neon Live (live first), Orbit (top shelf and floating tabs), Studio (sections and a preview), Gallery (no rows). Classic is SmartTube's own.", 13.sp, LocalLumen.current.textDim, maxLines = 3, modifier = Modifier.padding(6.dp))
+            T("Each design has its own layout and logic: Glass Hero (sidebar, hero, Side Peek), Cinematic (top tabs, rotating hero), Neon Live (live first), Orbit (top shelf and floating tabs), Studio (sections and a preview), Gallery (no rows), Mosaic (categories on the left, big and small tiles), Spotlight (full-screen picture, one shelf). Classic is SmartTube's own.", 13.sp, LocalLumen.current.textDim, maxLines = 3, modifier = Modifier.padding(6.dp))
             val c = LocalConfig.current
             // Every design can show Home as rows or as one gallery; remembered per design.
             if (s.design != Design.CLASSIC) ChoiceRow("Home as", "For ${s.design.label}: rows you scroll sideways, or one tile gallery with categories on top", HomeView.values(), c.homeView(s.design)) { c.setHomeView(s.design, it) }
@@ -585,6 +585,7 @@ private fun LazyListScope.tvSection() {
         val prefs = remember { ctx.getSharedPreferences("lumen_quick", android.content.Context.MODE_PRIVATE) }
         var trig by remember { mutableStateOf(GlobalTrigger.values().firstOrNull { it.key == prefs.getString("global_trigger", "menu2") } ?: GlobalTrigger.MENU2) }
         var everywhere by remember { mutableStateOf(LumenDimmer.everywhere(ctx)) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { BtcTicker.load(ctx) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Heading("QUICK SETTINGS IN EVERY APP")
             SettingRow(
@@ -593,6 +594,10 @@ private fun LazyListScope.tvSection() {
             )
             ChoiceRow("Opens with", "≡ twice: apps keep their own ≡ (the first press). ≡ once: quickest, but apps no longer get ≡. Hold Home: instead of Fire TV's own menu.", GlobalTrigger.values(), trig) { trig = it; prefs.edit().putString("global_trigger", it.key).apply() }
             T("Fire OS doesn't let apps add to its own quick settings, so Klio adds its own panel over any app: brightness and night tint for the whole TV, volume, play/pause, sleep timer, Klio and Fire TV settings. It runs as an accessibility service: it only watches for its shortcut and uses the arrow keys while the panel is open — nothing is recorded or sent anywhere. If the service isn't listed on your TV, turn it on from a computer with:  adb shell settings put secure enabled_accessibility_services ${ctx.packageName}/com.liskovsoft.smartyoutubetv2.tv.lumen.LumenQuickService  and  adb shell settings put secure accessibility_enabled 1", 12.sp, t.textDim, maxLines = 8, modifier = Modifier.padding(6.dp))
+            Heading("BTC PRICE WINDOW")
+            SwitchRow("BTCUSDT.P price", "A small glass window at the top right with Binance's BTC perpetual price, the 24 h change and the last hour — over Klio and every app (with quick settings everywhere on). Also in the quick settings.", BtcTicker.on) { BtcTicker.setOn(ctx, it) }
+            ChoiceRow("Window size", null, TickerSize.values(), BtcTicker.size) { BtcTicker.setSize(ctx, it) }
+            StepRow("See-through", "How much of the picture shows through the glass", 1f - BtcTicker.opacity, 0.1f..0.75f, 0.05f, { "${(it * 100).toInt()}%" }) { BtcTicker.setOpacity(ctx, 1f - it) }
             Heading("BRIGHTNESS")
             SwitchRow("Brightness for the whole TV", "The quick settings' brightness and night tint dim every app, not only Klio", everywhere) {
                 if (LumenDimmer.setEverywhere(ctx, it)) everywhere = it

@@ -85,6 +85,8 @@ class LumenQuickService : AccessibilityService() {
         instance = this
         Quick.load(this)
         LumenDimmer.apply(this)
+        BtcTicker.load(this)
+        updateTicker()
         // Klio AirPlay asks to be brought to the front when an iPhone starts a video or mirroring (Android doesn't let
         // apps in the background open themselves; an accessibility service may).
         runCatching {
@@ -119,7 +121,7 @@ class LumenQuickService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        close(); removeView(); instance = null
+        close(); removeView(); removeTicker(); instance = null
         super.onDestroy()
     }
 
@@ -315,6 +317,7 @@ class LumenQuickService : AccessibilityService() {
             Item("Sleep timer", LumenIcons.Moon, { if (sleepAt > 0) "${((sleepAt - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off" },
                 press = { cycleSleep(1) }, on = { sleepAt > 0 }),
             Item("TV off", LumenIcons.Moon, { "Pause and sleep" }, press = { close(); media(KeyEvent.KEYCODE_MEDIA_PAUSE); if (!(Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN))) performGlobalAction(GLOBAL_ACTION_HOME) }),
+            Item("BTC price", LumenIcons.Chart, { if (BtcTicker.on) BtcTicker.priceText() else "Off" }, press = { message.value = BtcTicker.toggle(this) }, on = { BtcTicker.on }),
             Item("Apps", LumenIcons.Library, { "Open an app" }, press = { appsCache = null; appsPage.value = true; appSel.intValue = 0 }),
             Item("Klio", LumenIcons.Home, { "Open" }, press = { close(); launch(packageManager.getLaunchIntentForPackage(packageName)) }),
             Item("Fire TV settings", LumenIcons.Settings, { "Open" }, press = { close(); launch(Intent(Settings.ACTION_SETTINGS)) }),
@@ -397,6 +400,38 @@ class LumenQuickService : AccessibilityService() {
         val r = runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(cv, lp) }
         log("overlay added: ${r.isSuccess} ${r.exceptionOrNull()}")
         if (r.isSuccess) view = cv
+    }
+
+    // ---------------------------------------------------------------- The BTC price window (over every app)
+
+    private var tickerView: ComposeView? = null
+    private var tickerOwner: OverlayOwner? = null
+
+    /** Shows or hides the price window to match the setting. */
+    fun updateTicker() { main.post { if (BtcTicker.on) addTicker() else removeTicker() } }
+
+    private fun addTicker() {
+        if (tickerView != null) return
+        val o = OverlayOwner().also { it.start(); tickerOwner = it }
+        val cv = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
+            // It steps aside while the quick settings are open (they use the right side).
+            setContent { TvCanvas { if (!open.value) Box(Modifier.padding(top = 20.dp, end = 24.dp)) { BtcTickerCard() } } }
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.END }
+        val r = runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(cv, lp) }
+        log("ticker added: ${r.isSuccess} ${r.exceptionOrNull()}")
+        if (r.isSuccess) tickerView = cv else { o.stop(); tickerOwner = null }
+    }
+
+    private fun removeTicker() {
+        tickerView?.let { v -> runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } }
+        tickerView = null; tickerOwner?.stop(); tickerOwner = null
     }
 
     private fun removeView() {

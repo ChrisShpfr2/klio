@@ -36,6 +36,10 @@ enum class Hub(val label: String, val query: String?) {
     SLEEP("Sleep", "sleep music 8 hours"), FOCUS("Focus", "deep focus music"), KIDS("Kids", null),
     LEARNING("Learning", "explained documentary"), PODCASTS("Podcasts", "podcast full episode"), TECH("Tech", "tech review"),
     COMEDY("Comedy", "stand up comedy"), TRAILERS("Trailers", "official trailer"), SCIENCE("Science", "science documentary"),
+    /** YouTube-style "New to you": related to what you watch, from channels you haven't watched. */
+    NEW_TO_YOU("New to you", null),
+    /** A mix of what's trending and the main categories, in YouTube's order. */
+    EXPLORE("Explore", null),
 }
 
 /**
@@ -162,6 +166,7 @@ object LumenData {
     fun hub(h: Hub): Flow<List<Row>> = when {
         LumenExplore.handles(h) -> LumenExplore.hub(h)
         h == Hub.LIVE -> live(); h == Hub.TRENDING -> trending(); h == Hub.KIDS -> kids()
+        h == Hub.NEW_TO_YOU -> LumenExplore.newForYou(); h == Hub.EXPLORE -> LumenExplore.exploreMix()
         else -> search(h.query ?: h.label)
     }
 

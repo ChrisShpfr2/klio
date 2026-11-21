@@ -407,7 +407,7 @@ fun CardRow(
 // ---------------------------------------------------------------- Pills, chips, nav items
 
 @Composable
-fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onFocusSelect: Boolean = false, onClick: () -> Unit) {
+fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onFocusSelect: Boolean = false, iconTurn: Float = 0f, onClick: () -> Unit) {
     val t = LocalLumen.current
     Focusable(modifier, onFocus = { if (onFocusSelect) onClick() }, onClick = onClick) { f ->
         Row(
@@ -417,7 +417,7 @@ fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, icon: 
                 .padding(horizontal = 18.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) { Icon(icon, 16.dp, if (selected || f) t.selectedNavText else t.text); Spacer(Modifier.width(8.dp)) }
+            if (icon != null) { Icon(icon, 16.dp, if (selected || f) t.selectedNavText else t.text, Modifier.graphicsLayer { rotationZ = iconTurn }); Spacer(Modifier.width(8.dp)) }
             T(label, 15.sp, if (selected || f) t.selectedNavText else t.text, if (selected) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
@@ -523,6 +523,8 @@ object LumenIcons {
     val Filter = icon("filter") { moveTo(4f, 6f); lineTo(20f, 6f); moveTo(7f, 12f); lineTo(17f, 12f); moveTo(10f, 18f); lineTo(14f, 18f) }
     val Bluetooth = icon("bluetooth") { moveTo(7f, 7.5f); lineTo(16.5f, 16f); lineTo(12f, 20f); lineTo(12f, 4f); lineTo(16.5f, 8f); lineTo(7f, 16.5f) }
     val AirPlay = icon("airplay") { moveTo(7f, 17f); lineTo(4f, 17f); lineTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 17f); lineTo(17f, 17f); moveTo(12f, 14f); lineTo(16.5f, 20f); lineTo(7.5f, 20f); close() }
+    val Chart = icon("chart") { moveTo(3.5f, 17f); lineTo(9f, 11f); lineTo(13f, 14.5f); lineTo(20.5f, 6.5f); moveTo(15.5f, 6.5f); lineTo(20.5f, 6.5f); lineTo(20.5f, 11.5f) }
+    val Check = icon("check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) }
     val Plus = icon("plus") { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
     val Moon = icon("moon") { moveTo(20f, 14.5f); arcTo(8.5f, 8.5f, 0f, true, true, 9.5f, 4f); arcTo(6.5f, 6.5f, 0f, false, false, 20f, 14.5f); close() }
     val Sun = icon("sun") {
@@ -587,6 +589,7 @@ object FocusGate {
  * Left at the left edge of the content (nothing more to the left) calls [onEdge] — the designs open the sidebar there,
  * from any row and any page.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.leftEdge(onEdge: () -> Unit): Modifier {
     val fm = LocalFocusManager.current
@@ -594,7 +597,14 @@ fun Modifier.leftEdge(onEdge: () -> Unit): Modifier {
     // While the main menu (sidebar / tabs) has focus, the page behind it dims: you always see where you are, and ▼
     // in the menu never looks like scrolling the page.
     val dim by androidx.compose.animation.core.animateFloatAsState(if (s.navFocused) 0.5f else 0f, androidx.compose.animation.core.tween(160), label = "navDim")
-    return this.drawWithContent { drawContent(); if (dim > 0f) drawRect(Color.Black.copy(alpha = dim)) }.onKeyEvent { e ->
+    // The page as one place to go: Right in the sidebar comes here even when nothing is right beside the entry.
+    val content = remember { androidx.compose.ui.focus.FocusRequester() }
+    DisposableEffect(content) {
+        val go: () -> Boolean = { runCatching { content.requestFocus() }.isSuccess }
+        s.focusContent = go
+        onDispose { if (s.focusContent === go) s.focusContent = null }
+    }
+    return this.focusRequester(content).focusGroup().drawWithContent { drawContent(); if (dim > 0f) drawRect(Color.Black.copy(alpha = dim)) }.onKeyEvent { e ->
         val k = e.nativeKeyEvent
         if (k.keyCode != KeyEvent.KEYCODE_DPAD_LEFT) false
         else if (k.action != KeyEvent.ACTION_DOWN) false
@@ -608,8 +618,9 @@ fun Modifier.leftEdge(onEdge: () -> Unit): Modifier {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun Modifier.menuEnter(current: androidx.compose.ui.focus.FocusRequester, nav: Boolean = false, backTarget: Boolean = nav): Modifier {
+fun Modifier.menuEnter(current: androidx.compose.ui.focus.FocusRequester, nav: Boolean = false, backTarget: Boolean = nav, side: Boolean = false): Modifier {
     var had by remember { mutableStateOf(false) }
+    val fm = LocalFocusManager.current
     val st = LocalState.current
     // The design's main menu also tells the app whether you're in it (the page dims; Back knows where to go), and Back
     // from a page brings you here.
@@ -620,7 +631,13 @@ fun Modifier.menuEnter(current: androidx.compose.ui.focus.FocusRequester, nav: B
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A focus group (moving between its entries never reads as leaving and coming back) whose way in is the current
     // entry; if the TV's focus search still picks another, focus moves to the current one a frame later.
-    return this.onFocusChanged { f ->
+    // A sidebar: Right always goes into the page (to what's beside you, else to the page's start).
+    val right = if (side) Modifier.onKeyEvent { e ->
+        val k = e.nativeKeyEvent
+        if (k.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT || k.action != KeyEvent.ACTION_DOWN) false
+        else { if (!fm.moveFocus(FocusDirection.Right)) st.focusContent?.invoke(); true }
+    } else Modifier
+    return this.then(right).onFocusChanged { f ->
         if (nav) st.navFocused = f.hasFocus
         if (f.hasFocus && !had) {
             had = true

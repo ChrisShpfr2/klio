@@ -90,7 +90,7 @@ private fun StudioRail(current: FocusRequester) {
     val items = navEntries()
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind ?: NavKind.HOME
     Column(
-        Modifier.width(76.dp).fillMaxHeight().background(Color(0x59000000)).padding(vertical = 22.dp).menuEnter(current, nav = true),
+        Modifier.width(76.dp).fillMaxHeight().background(Color(0x59000000)).padding(vertical = 22.dp).menuEnter(current, nav = true, side = true),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         LumenLogo(30.dp, showName = false)

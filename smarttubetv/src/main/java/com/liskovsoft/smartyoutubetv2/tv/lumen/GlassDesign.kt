@@ -243,7 +243,7 @@ private fun GlassSidebar(modifier: Modifier, current: FocusRequester) {
     val items = navEntries(setOf(NavKind.SEARCH))
     val currentPage = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
     // No box around it: the sidebar sits right on the picture, as in the screenshot.
-    Column(modifier.padding(horizontal = 4.dp, vertical = 6.dp).menuEnter(current, nav = true)) {
+    Column(modifier.padding(horizontal = 4.dp, vertical = 6.dp).menuEnter(current, nav = true, side = true)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Focusable(onClick = { s.glassTop = false; s.go(Page.SEARCH) }) { f ->
                 Box(Modifier.size(40.dp).clip(CircleShape).background(if (f) t.selectedNavBg else Color.Transparent), contentAlignment = Alignment.Center) {
@@ -500,7 +500,7 @@ fun HomeRowView(
             val v = s.feed("playlists") { LumenData.playlists() }.rows.value.flatMap { it.videos }
             if (v.isNotEmpty()) CardRow("Your playlists", v, 300.dp, style, startPad = startPad, aspect = aspect, upFocus = up, initialFocus = initialFocus, seeAll = { s.go(Page.LIBRARY) })
         }
-        HomeRowKind.TRENDING, HomeRowKind.MUSIC, HomeRowKind.GAMING, HomeRowKind.NEWS, HomeRowKind.SPORTS -> {
+        HomeRowKind.TRENDING, HomeRowKind.NEW_TO_YOU, HomeRowKind.EXPLORE, HomeRowKind.GAMING, HomeRowKind.NEWS, HomeRowKind.SPORTS -> {
             val hub = Hub.valueOf(kind.name)
             s.feed("hub:" + hub.name) { LumenData.hub(hub) }.rows.value.firstOrNull()?.let { r ->
                 CardRow(kind.label, r.videos, 300.dp, style, startPad = startPad, aspect = aspect, showMeta = true, upFocus = up, initialFocus = initialFocus, onFocus = { s.focused = it }, seeAll = { s.hub = hub; s.go(Page.HUB) })
@@ -540,8 +540,8 @@ fun SignInHint() {
 
 // ---------------------------------------------------------------- Explore Hub
 
-private val HUB_CHIPS = listOf(Hub.MUSIC, Hub.GAMING, Hub.LIVE, Hub.FITNESS, Hub.BEAUTY, Hub.TRAVEL, Hub.COOKING, Hub.NEWS, Hub.SPORTS, Hub.TRENDING)
-private val HUB_TILES = listOf(Hub.MUSIC, Hub.GAMING, Hub.LIVE, Hub.TRAVEL, Hub.FITNESS, Hub.BEAUTY)
+private val HUB_CHIPS = listOf(Hub.NEW_TO_YOU, Hub.GAMING, Hub.LIVE, Hub.FITNESS, Hub.BEAUTY, Hub.TRAVEL, Hub.COOKING, Hub.NEWS, Hub.SPORTS, Hub.TRENDING)
+private val HUB_TILES = listOf(Hub.NEW_TO_YOU, Hub.GAMING, Hub.LIVE, Hub.TRAVEL, Hub.FITNESS, Hub.BEAUTY)
 
 private fun hubColors(h: Hub): List<Color> = when (h) {
     Hub.MUSIC -> listOf(Color(0xFF3A2D6B), Color(0xFF7A5CC9)); Hub.GAMING -> listOf(Color(0xFF14326B), Color(0xFF2F7BE0))

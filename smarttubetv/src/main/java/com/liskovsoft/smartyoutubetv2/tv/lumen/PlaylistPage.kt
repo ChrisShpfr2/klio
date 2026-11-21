@@ -64,6 +64,8 @@ object PlaylistPrefs {
         sort = runCatching { PlSort.valueOf(s.getString("sort", null)!!) }.getOrDefault(PlSort.PLAYLIST)
         end = runCatching { PlEnd.valueOf(s.getString("end", null)!!) }.getOrDefault(PlEnd.STOP)
     }
+    /** Another profile's options are in the file now: read them again next time. */
+    fun reload() { loaded = false }
     fun save(c: Context) = p(c).edit().putString("order", order.name).putString("start", start.name).putString("sort", sort.name).putString("end", end.name).apply()
     fun summary() = listOf(order.label, start.label, sort.label).joinToString(" · ")
 }

@@ -82,7 +82,7 @@ fun GalleryDesign() {
 private val GALLERY_ICON_ONLY = setOf(NavKind.HISTORY, NavKind.SEARCH, NavKind.SETTINGS, NavKind.YOU)
 
 @Composable
-private fun GalleryTop(current: FocusRequester) {
+fun GalleryTop(current: FocusRequester) {
     val s = LocalState.current
     val t = LocalLumen.current
     val cfg = LocalConfig.current
@@ -118,16 +118,16 @@ private fun GalleryTop(current: FocusRequester) {
 }
 
 /** A category tab's short name. */
-private fun HomeRowKind.tabLabel() = when (this) {
+fun HomeRowKind.tabLabel() = when (this) {
     HomeRowKind.CONTINUE -> "Continue"; HomeRowKind.BECAUSE -> "Because you watched"; HomeRowKind.LIVE -> "Live now"
     HomeRowKind.SUBSCRIPTIONS -> "Subscriptions"; HomeRowKind.MORE_HOME -> "More"; HomeRowKind.HISTORY -> "History"
     HomeRowKind.PLAYLISTS -> "Playlists"; else -> label
 }
 
 /** What All mixes, and how many each category puts in per turn (For You leads). */
-private val ALL_WEIGHT = mapOf(
+val ALL_WEIGHT = mapOf(
     HomeRowKind.FOR_YOU to 3, HomeRowKind.SUBSCRIPTIONS to 2, HomeRowKind.BECAUSE to 1, HomeRowKind.LIVE to 1,
-    HomeRowKind.MORE_HOME to 1, HomeRowKind.TRENDING to 1, HomeRowKind.MUSIC to 1, HomeRowKind.GAMING to 1,
+    HomeRowKind.MORE_HOME to 1, HomeRowKind.TRENDING to 1, HomeRowKind.NEW_TO_YOU to 1, HomeRowKind.GAMING to 1,
     HomeRowKind.NEWS to 1, HomeRowKind.SPORTS to 1,
 )
 
@@ -247,7 +247,7 @@ private fun galleryUp(tabs: FocusRequester): Modifier = Modifier.focusProperties
 
 /** The Gallery design's Home as rows (Settings → Design & mood → Home as: Rows). */
 @Composable
-private fun RowsHome() {
+fun RowsHome() {
     val s = LocalState.current
     val cfg = LocalConfig.current
     val home = s.feed("home") { LumenData.home() }
@@ -264,7 +264,7 @@ private fun RowsHome() {
 }
 
 /** The next page of what the gallery shows (All: YouTube's Home and your subscriptions). */
-private fun loadMore(s: LumenState, cat: HomeRowKind?) {
+fun loadMore(s: LumenState, cat: HomeRowKind?) {
     fun last(key: String) = s.feedRows(key).lastOrNull()?.let { s.more(key, it) }
     when (cat) {
         null -> { last("home"); last("subs") }
@@ -272,7 +272,7 @@ private fun loadMore(s: LumenState, cat: HomeRowKind?) {
         HomeRowKind.SUBSCRIPTIONS -> last("subs")
         HomeRowKind.SHORTS -> last("shorts")
         HomeRowKind.HISTORY -> s.feedRows("history").firstOrNull()?.let { s.more("history", it) }
-        HomeRowKind.TRENDING, HomeRowKind.MUSIC, HomeRowKind.GAMING, HomeRowKind.NEWS, HomeRowKind.SPORTS -> last("hub:" + cat.name)
+        HomeRowKind.TRENDING, HomeRowKind.GAMING, HomeRowKind.NEWS, HomeRowKind.SPORTS -> last("hub:" + cat.name)
         else -> Unit
     }
 }

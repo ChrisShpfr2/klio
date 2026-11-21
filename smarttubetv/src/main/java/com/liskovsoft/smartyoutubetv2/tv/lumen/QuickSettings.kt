@@ -261,6 +261,13 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         message = KlioAirPlay.toggle(ctx)
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LaunchedEffect(Unit) { BtcTicker.load(ctx) }
+                    QuickTile("BTC price", if (BtcTicker.on) BtcTicker.priceText() else "Off", LumenIcons.Chart, BtcTicker.on, Modifier.weight(1f)) {
+                        message = BtcTicker.toggle(ctx)
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
                 Spacer(Modifier.height(6.dp))
                 message?.let { T(it, 14.sp, Color.White, FontWeight.Medium, maxLines = 2) }
                 T("≡ or Back closes", 12.sp, Color(0x80FFFFFF))

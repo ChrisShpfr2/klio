@@ -45,6 +45,10 @@ object LumenHistory {
     @Synchronized
     fun remove(c: Context, id: String) { all(c); cache?.removeAll { it.videoId == id }; save(c) }
 
+    /** Forgets what's in memory (another profile's history is now in the file). */
+    @Synchronized
+    fun reload() { cache = null; lastId = null; tick.intValue++ }
+
     @Synchronized
     fun clear(c: Context) { cache = mutableListOf(); lastId = null; save(c) }
 

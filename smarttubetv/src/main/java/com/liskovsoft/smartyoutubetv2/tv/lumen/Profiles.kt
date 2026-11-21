@@ -1,5 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.lumen
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,7 +78,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(150); runCatching { first.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(t.backdrop)).cached()) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(t.accent.copy(alpha = 0.25f), Color.Transparent), radius = 1300f)))
-        Column(Modifier.fillMaxSize().padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().padding(top = 60.dp).trapFocus(), horizontalAlignment = Alignment.CenterHorizontally) {
             LumenLogo(52.dp, glow = true)
             Spacer(Modifier.height(70.dp))
             T("Who's watching?", 44.sp, t.text, FontWeight.SemiBold)
@@ -110,7 +114,9 @@ fun ProfileSwitcher(visible: Boolean, onClose: () -> Unit) {
                 Modifier.clip(RoundedCornerShape(30.dp)).background(t.surface.copy(alpha = 0.92f))
                     .background(Brush.verticalGradient(listOf(Color(0x24FFFFFF), Color(0x08FFFFFF))))
                     .border(1.5.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(30.dp))
-                    .padding(horizontal = 40.dp, vertical = 30.dp),
+                    .padding(horizontal = 40.dp, vertical = 30.dp)
+                    // Focus stays in the switcher (◀ on the first profile used to land on the page behind it).
+                    .trapFocus(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 T("Switch profile", 26.sp, t.text, FontWeight.SemiBold)
@@ -161,3 +167,55 @@ private fun ProfileTile(c: Choice2, size: Dp, modifier: Modifier, onClick: () ->
         }
     }
 }
+
+/**
+ * Each profile has its own Klio: its settings, design, moods, playlist options and Klio's watch history. The files in
+ * use always hold the current profile's; switching saves them under the old profile and loads the new one's (a profile
+ * seen for the first time starts from the current settings). "Who's watching?" and which accounts it shows stay the
+ * same for the whole TV.
+ */
+object ProfileSettings {
+    private val FILES = listOf("lumen_config", "lumen_prefs", "lumen_playlist", "lumen_history")
+    /** Kept for the whole TV, whoever is watching. */
+    private val GLOBAL = setOf("welcome", "hidden_accounts")
+    private fun meta(c: Context) = c.getSharedPreferences("lumen_profiles", Context.MODE_PRIVATE)
+
+    fun currentKey(): String = LumenData.accounts.firstOrNull { it.isSelected }?.let { LumenData.accountKey(it) } ?: "guest"
+
+    /** Makes the files hold [currentKey]'s settings. True when they changed (Klio then starts again as that profile). */
+    @Synchronized
+    fun sync(c: Context): Boolean {
+        val now = currentKey()
+        val owner = meta(c).getString("owner", null)
+        if (owner == now) return false
+        if (owner == null) { meta(c).edit().putString("owner", now).commit(); return false }
+        for (f in FILES) {
+            val live = c.getSharedPreferences(f, Context.MODE_PRIVATE)
+            copy(live, c.getSharedPreferences("$f@$owner", Context.MODE_PRIVATE), keepGlobal = false)
+            val saved = c.getSharedPreferences("$f@$now", Context.MODE_PRIVATE)
+            if (saved.all.isNotEmpty()) copy(saved, live, keepGlobal = true)
+        }
+        meta(c).edit().putString("owner", now).commit()
+        LumenHistory.reload()
+        PlaylistPrefs.reload()
+        return true
+    }
+
+    private fun copy(from: SharedPreferences, to: SharedPreferences, keepGlobal: Boolean) {
+        val e = to.edit()
+        to.all.keys.filter { !keepGlobal || it !in GLOBAL }.forEach { e.remove(it) }
+        from.all.forEach { (k, v) ->
+            if (keepGlobal && k in GLOBAL) return@forEach
+            when (v) {
+                is String -> e.putString(k, v); is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v); is Float -> e.putFloat(k, v)
+                is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+            }
+        }
+        e.commit()
+    }
+}
+
+/** Keeps focus inside (a dialog over a page): moving past its edges does nothing. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Modifier.trapFocus(): Modifier = this.focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()

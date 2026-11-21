@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.sp
 
 /** Explore's chips, in order: Discover first, then every category. */
 private val EXPLORE_HUBS = listOf(
-    Hub.TRENDING, Hub.MUSIC, Hub.GAMING, Hub.NEWS, Hub.SPORTS, Hub.LIVE, Hub.LEARNING, Hub.PODCASTS, Hub.TECH,
+    Hub.NEW_TO_YOU, Hub.TRENDING, Hub.GAMING, Hub.NEWS, Hub.SPORTS, Hub.LIVE, Hub.LEARNING, Hub.PODCASTS, Hub.TECH,
     Hub.SCIENCE, Hub.COMEDY, Hub.TRAILERS, Hub.FITNESS, Hub.COOKING, Hub.TRAVEL, Hub.BEAUTY,
 )
-private val DISCOVER_ROWS = listOf(Hub.MUSIC, Hub.GAMING, Hub.NEWS, Hub.LEARNING, Hub.PODCASTS, Hub.SPORTS, Hub.TECH)
-private val TILE_HUBS = listOf(Hub.MUSIC, Hub.GAMING, Hub.LIVE, Hub.NEWS, Hub.SPORTS, Hub.LEARNING, Hub.PODCASTS, Hub.TRAILERS)
+private val DISCOVER_ROWS = listOf(Hub.GAMING, Hub.NEWS, Hub.LEARNING, Hub.PODCASTS, Hub.SPORTS, Hub.TECH)
+private val TILE_HUBS = listOf(Hub.NEW_TO_YOU, Hub.GAMING, Hub.LIVE, Hub.NEWS, Hub.SPORTS, Hub.LEARNING, Hub.PODCASTS, Hub.TRAILERS)
 
 /**
  * Explore, rebuilt as one place to discover: a chip bar (Discover and sixteen categories, landing on a chip shows it),

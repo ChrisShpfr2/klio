@@ -150,7 +150,23 @@ object LumenExplore {
             .sortedByDescending { score(it, count[it.videoId] ?: 1, emptyMap()) }
         // One per channel: it's about finding new channels.
         val one = fresh.distinctBy { LumenHistory.channelKey(it) }
-        emit(if (one.size >= 4) listOf(Row("New for you — channels you haven't watched yet", one, null, "explore:new")) else emptyList())
+        emit(if (one.isNotEmpty()) listOf(Row("New to you", one, null, "explore:new")) else emptyList())
+    }
+
+    /**
+     * Explore as one feed: YouTube's trending and the main categories (each as YouTube orders it), taking turns, so
+     * the first screen already spans everything. Shows as soon as the first source answers.
+     */
+    fun exploreMix(): Flow<List<Row>> = flow {
+        val hubs = listOf(Hub.TRENDING, Hub.GAMING, Hub.NEWS, Hub.SPORTS, Hub.LEARNING, Hub.TECH, Hub.PODCASTS, Hub.SCIENCE, Hub.COMEDY, Hub.TRAILERS)
+        val got = coroutineScope { hubs.map { h -> async { first(LumenData.hub(h)) } } }
+        val parts = arrayOfNulls<List<Video>>(hubs.size)
+        for ((i, d) in got.withIndex()) {
+            parts[i] = d.await().flatMap { it.videos }.filter { !it.isShorts && !it.isUpcoming }
+            val mixed = interleave(parts.filterNotNull().map { it to 2 })
+            if (mixed.isNotEmpty()) emit(listOf(Row("Explore", mixed, null, "explore:mix")))
+        }
+        if (parts.all { it.isNullOrEmpty() }) emit(emptyList())
     }
 
     @Volatile private var ytSeen: Set<String> = emptySet()

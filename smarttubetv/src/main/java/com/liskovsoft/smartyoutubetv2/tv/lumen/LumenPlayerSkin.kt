@@ -103,3 +103,24 @@ object LumenPlayerSkin {
         addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0) })
     }
 }
+
+/**
+ * The player as YouTube's: the original audio (not a dub in the TV's language), the best picture and sound the TV
+ * can play, and Up Next under the video (Down from the controls) instead of the side panel. Set once per profile;
+ * changing them afterwards sticks.
+ */
+object KlioPlayerDefaults {
+    @JvmStatic
+    fun apply(c: android.content.Context) {
+        val p = c.getSharedPreferences("lumen_prefs", android.content.Context.MODE_PRIVATE)
+        if (p.getBoolean("player_defaults_v1", false)) return
+        runCatching {
+            val d = com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c)
+            d.audioLanguage = ""
+            d.setFormat(d.defaultVideoFormat)
+            d.setFormat(d.defaultAudioFormat)
+        }
+        c.getSharedPreferences("lumen_config", android.content.Context.MODE_PRIVATE).edit().putBoolean("side_peek", false).apply()
+        p.edit().putBoolean("side_peek", false).putBoolean("player_defaults_v1", true).apply()
+    }
+}

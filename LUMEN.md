@@ -156,3 +156,39 @@ so it installs beside SmartTube. Android 5.0+ (Fire OS 5 and later).
   (order, start, sort, at the end) — the order goes into SmartTube's play queue (`Playlist.instance()`).
 - Gallery view in every design keeps the design's own top part (Cinematic hero, Glass greeting, Neon picks, Orbit
   shelf, Studio preview) above the categories and tiles, in one scrolling grid.
+
+## Profiles have their own settings (1.10)
+
+Each profile (Google account, or "No account") has its own Klio: settings, design, moods, playlist options and Klio's
+watch history. `ProfileSettings.sync` keeps the files in use for the current profile; switching saves them under the
+old profile (`<file>@<profile>`) and loads the new one's, then Klio starts again straight on Home (no "Who's
+watching?"). "Who's watching?" and the hidden-accounts list stay the same for the whole TV. The profile dialogs keep
+focus inside (◀ on the first profile used to land on the page behind, which made switching back look broken).
+
+## New to you, Explore, no Music
+
+Home's categories gain "New to you" (related to what you watched lately, only from channels you haven't watched) and
+"Explore" (YouTube's trending and the main categories taking turns). Music is gone from Home and Explore.
+
+## Player defaults
+
+The original audio (not a dub in the TV's language) and the best quality the TV plays, set once per profile. The
+player's settings show one "Audio" choice: Original, or Dubbed and a language this video has. Up Next is under the
+video (Down from the controls); Side Peek stays available in Settings.
+
+## BTC price window
+
+Quick settings → BTC price (off until turned on): BTCUSDT.P from Binance's public REST API (1 m klines every 5 s,
+24 h change every 30 s), in liquid glass at the top right — over every app through the quick-settings service, else
+inside Klio. Size and see-through in Settings → Whole TV. Backs off on HTTP 418/429.
+
+## New designs: Mosaic and Spotlight
+
+Mosaic: categories down the left, a mosaic of tiles where every few a wide one stands out. Spotlight: the picture of
+the video you're on fills the screen, Home is one shelf at the bottom, ▲ ▼ change shelf.
+
+## Navigation fixes
+
+Right in a sidebar always reaches the page (its start when nothing is beside the entry). Back in the menu on another
+page goes Home with focus where Home starts. Refresh turns its arrow while loading, then says "Updated". Cinematic's
+hero picks at random from the whole feed (new picks on Refresh), ◀ ▶ on Play now browse them.

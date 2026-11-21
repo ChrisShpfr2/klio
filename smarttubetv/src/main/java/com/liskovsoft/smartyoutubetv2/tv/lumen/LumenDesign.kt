@@ -24,6 +24,8 @@ enum class Design(val label: String, val detail: String) {
     ORBIT("Orbit", "Top shelf and floating tabs, posters that open up when you land on them"),
     STUDIO("Studio", "A tidy split view: sections on the left, a preview and gallery on the right"),
     GALLERY("Gallery", "No rows: categories on top (All first), everything as one tile gallery"),
+    MOSAIC("Mosaic", "Categories down the left, a mosaic of big and small tiles beside them"),
+    SPOTLIGHT("Spotlight", "The picture fills the screen; one shelf at the bottom, ▲ ▼ change shelf"),
     CLASSIC("Classic", "SmartTube's original interface"),
 }
 
@@ -154,7 +156,23 @@ val GalleryTheme = GlassTheme.copy(
     backdrop = listOf(Color(0xFF2A0C0E), Color(0xFF1A0E10), Color(0xFF0E0E10), Color(0xFF0B0B0D)),
 )
 
+val MosaicTheme = GlassTheme.copy(
+    design = Design.MOSAIC, background = Color(0xFF0C0D0F), surface = Color(0xFF17191C), accent = Color(0xFFC6F35B), accent2 = Color(0xFF6FD3A8),
+    text = Color(0xFFF2F4EE), textDim = Color(0xB3F2F4EE), selectedNavBg = Color(0xFFC6F35B), selectedNavText = Color(0xFF0C0D0F), cardCorner = 14.dp, focusScale = 1.04f,
+    focusBrush = Brush.linearGradient(listOf(Color(0xFFC6F35B), Color(0xFFC6F35B))),
+    backdrop = listOf(Color(0xFF1C2414), Color(0xFF141A14), Color(0xFF0F1011), Color(0xFF0C0D0F)),
+)
+
+val SpotlightTheme = GlassTheme.copy(
+    design = Design.SPOTLIGHT, background = Color(0xFF07090D), surface = Color(0xFF141820), accent = Color(0xFF9AD8FF), accent2 = Color(0xFF7FA8D8),
+    text = Color.White, textDim = Color(0xC7FFFFFF), selectedNavBg = Color(0xEBFFFFFF), selectedNavText = Color(0xFF07090D), cardCorner = 16.dp, focusScale = 1.08f,
+    focusBrush = Brush.linearGradient(listOf(Color.White, Color.White)),
+    backdrop = listOf(Color(0xFF1A2A40), Color(0xFF14202E), Color(0xFF0B0F16), Color(0xFF07090D)),
+)
+
 fun themeFor(d: Design) = when (d) {
+    Design.MOSAIC -> MosaicTheme
+    Design.SPOTLIGHT -> SpotlightTheme
     Design.CINEMATIC -> CinematicTheme
     Design.NEON -> NeonTheme
     Design.ORBIT -> OrbitTheme

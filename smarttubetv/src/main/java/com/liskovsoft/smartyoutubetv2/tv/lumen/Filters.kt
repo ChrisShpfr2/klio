@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
+import androidx.compose.animation.core.animateFloat
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video
 
 interface FilterChoice { val label: String }
@@ -107,7 +109,7 @@ fun FilterButtons(onRefresh: (() -> Unit)? = null, first: FocusRequester? = null
     // "Clear" goes away when used: focus moves to Filters instead of getting lost.
     val filtersButton = remember { FocusRequester() }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onRefresh != null) Pill("Refresh", false, fm, icon = LumenIcons.Refresh, onClick = onRefresh)
+        if (onRefresh != null) RefreshPill(fm, onRefresh)
         Pill(if (PageFilter.active) "Filters · ${PageFilter.count}" else "Filters", PageFilter.active || PageFilter.open,
             (if (onRefresh == null) fm else Modifier).focusRequester(filtersButton), icon = LumenIcons.Filter) { PageFilter.open = !PageFilter.open }
         if (PageFilter.active && !PageFilter.open) {
@@ -115,6 +117,32 @@ fun FilterButtons(onRefresh: (() -> Unit)? = null, first: FocusRequester? = null
             T(PageFilter.summary(), 13.sp, t.textDim, maxLines = 1)
         }
     }
+}
+
+/**
+ * Refresh, showing that it works: the arrow turns while the new videos load ("Refreshing…"), then "Updated" for a
+ * moment. It turns for at least a little while, so a fast reload is still seen.
+ */
+@Composable
+fun RefreshPill(modifier: Modifier = Modifier, onRefresh: () -> Unit) {
+    val st = LocalState.current
+    var phase by remember { mutableStateOf(0) } // 0 ready, 1 refreshing, 2 updated
+    LaunchedEffect(phase) {
+        if (phase == 1) {
+            kotlinx.coroutines.delay(700)
+            kotlinx.coroutines.withTimeoutOrNull(20_000) { androidx.compose.runtime.snapshotFlow { st.isRefreshing() }.first { !it } }
+            phase = 2
+        } else if (phase == 2) { kotlinx.coroutines.delay(1800); phase = 0 }
+    }
+    val turn = if (phase == 1) {
+        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "refresh")
+        val a by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+        a
+    } else 0f
+    Pill(
+        when (phase) { 1 -> "Refreshing…"; 2 -> "Updated"; else -> "Refresh" }, phase == 2, modifier,
+        icon = if (phase == 2) LumenIcons.Check else LumenIcons.Refresh, iconTurn = turn,
+    ) { if (phase != 1) { phase = 1; onRefresh() } }
 }
 
 /** The open filter panel: a row of choices per filter (OK picks one), then Done / Reset. Back closes it. */
@@ -173,9 +201,9 @@ fun FilterBar(modifier: Modifier = Modifier, startPad: Dp = Space.page, onRefres
 fun LumenState.refreshRecs() {
     // YouTube's own recommendations: just load them again (YouTube sends new ones). Klio's mix also moves down what
     // it showed last time.
-    if (config.recs == RecsMode.YOUTUBE) { listOf("home", "shorts", "subs").forEach { refresh(it) }; return }
+    if (config.recs == RecsMode.YOUTUBE) { refreshFeeds("home", "shorts", "subs"); return }
     LumenRecs.shownBefore += LumenRecs.lastMix
     // YouTube's own Home (signed out, or For You on "YouTube's only"): its first row moves down too.
     feedRows("home").firstOrNull()?.videos?.take(24)?.mapNotNull { it.videoId }?.let { LumenRecs.shownBefore += it }
-    listOf("home", "lumen", "shorts", "subs").forEach { refresh(it) }
+    refreshFeeds("home", "lumen", "shorts", "subs")
 }
