@@ -171,6 +171,9 @@ fun FilterBar(modifier: Modifier = Modifier, startPad: Dp = Space.page, onRefres
 
 /** Home's Refresh: YouTube's Home and Klio's For You load again, and what you were just shown moves down the list. */
 fun LumenState.refreshRecs() {
+    // YouTube's own recommendations: just load them again (YouTube sends new ones). Klio's mix also moves down what
+    // it showed last time.
+    if (config.recs == RecsMode.YOUTUBE) { listOf("home", "shorts", "subs").forEach { refresh(it) }; return }
     LumenRecs.shownBefore += LumenRecs.lastMix
     // YouTube's own Home (signed out, or For You on "YouTube's only"): its first row moves down too.
     feedRows("home").firstOrNull()?.videos?.take(24)?.mapNotNull { it.videoId }?.let { LumenRecs.shownBefore += it }

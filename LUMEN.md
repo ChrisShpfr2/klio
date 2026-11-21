@@ -142,3 +142,17 @@ so it installs beside SmartTube. Android 5.0+ (Fire OS 5 and later).
   The Gallery's category tabs leave out Subscriptions (it's in the top bar).
 - **Your own moods**: Settings → Design & mood → Create your own (name, background, two colors from swatches, live
   preview); stored as JSON in `custom_moods`; the ≡ panel's Mood tile cycles through them too.
+
+## Navigation (as YouTube's TV app)
+- Each design's main menu is marked `menuEnter(…, nav = true)`: while it has focus the page dims (`leftEdge` draws
+  it) and `state.navFocused` is true; `state.focusNav` puts focus there.
+- Back: page → menu (on Home: "Press Back again to exit Klio"); menu on another page → Home; menu on Home within 3 s
+  of the hint → exit. Channel / playlist pages close first.
+- Search: Next (Fire keyboard) searches, closes the keyboard and focuses the first result when it arrives; Back on
+  the keyboard (detected via IME insets, `Ime.visible`) leaves the field. The remote's search / mic key (also caught by
+  the quick-settings service while Klio is in front) opens search with the keyboard up.
+- Recommendations: YouTube's own by default (`recs_v2` = YOUTUBE); Klio's mix is opt-in. Explore keeps YouTube's order.
+- Channels open on Latest (newest first). Playlists open in Klio's playlist page (`PlaylistPage.kt`) with Play options
+  (order, start, sort, at the end) — the order goes into SmartTube's play queue (`Playlist.instance()`).
+- Gallery view in every design keeps the design's own top part (Cinematic hero, Glass greeting, Neon picks, Orbit
+  shelf, Studio preview) above the categories and tiles, in one scrolling grid.

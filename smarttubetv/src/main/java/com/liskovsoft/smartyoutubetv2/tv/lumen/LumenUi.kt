@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -242,7 +243,7 @@ fun Badge(text: String, live: Boolean = false, modifier: Modifier = Modifier) {
 @Composable
 fun VideoCard(
     v: Video, width: Dp, style: CardStyle, modifier: Modifier = Modifier, aspect: Float = 16f / 9f,
-    big: Boolean = false, onFocus: ((Video) -> Unit)? = null, showMeta: Boolean = false,
+    big: Boolean = false, onFocus: ((Video) -> Unit)? = null, showMeta: Boolean = false, onClick: (() -> Unit)? = null,
 ) {
     val t = LocalLumen.current
     val cfg = LocalConfig.current
@@ -254,7 +255,7 @@ fun VideoCard(
         TitlePlace.BELOW -> if (style == CardStyle.OVERLAY || style == CardStyle.POSTER) CardStyle.BELOW else style
         else -> style
     }
-    Focusable(modifier.width(width), onFocus = { onFocus?.invoke(v) }, onLongClick = { LumenData.menu(ctx, v) }, onClick = { LumenData.open(ctx, v) }) { focused ->
+    Focusable(modifier.width(width), onFocus = { onFocus?.invoke(v) }, onLongClick = { LumenData.menu(ctx, v) }, onClick = { onClick?.invoke() ?: LumenData.open(ctx, v) }) { focused ->
         Column(Modifier.focusLook(focused, corner, ring = false)) {
             Box(Modifier.fillMaxWidth().aspectRatio(aspect).focusGlow(focused, corner)) {
                 Box(
@@ -589,7 +590,11 @@ object FocusGate {
 @Composable
 fun Modifier.leftEdge(onEdge: () -> Unit): Modifier {
     val fm = LocalFocusManager.current
-    return this.onKeyEvent { e ->
+    val s = LocalState.current
+    // While the main menu (sidebar / tabs) has focus, the page behind it dims: you always see where you are, and ▼
+    // in the menu never looks like scrolling the page.
+    val dim by androidx.compose.animation.core.animateFloatAsState(if (s.navFocused) 0.5f else 0f, androidx.compose.animation.core.tween(160), label = "navDim")
+    return this.drawWithContent { drawContent(); if (dim > 0f) drawRect(Color.Black.copy(alpha = dim)) }.onKeyEvent { e ->
         val k = e.nativeKeyEvent
         if (k.keyCode != KeyEvent.KEYCODE_DPAD_LEFT) false
         else if (k.action != KeyEvent.ACTION_DOWN) false
@@ -603,12 +608,20 @@ fun Modifier.leftEdge(onEdge: () -> Unit): Modifier {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun Modifier.menuEnter(current: androidx.compose.ui.focus.FocusRequester): Modifier {
+fun Modifier.menuEnter(current: androidx.compose.ui.focus.FocusRequester, nav: Boolean = false, backTarget: Boolean = nav): Modifier {
     var had by remember { mutableStateOf(false) }
+    val st = LocalState.current
+    // The design's main menu also tells the app whether you're in it (the page dims; Back knows where to go), and Back
+    // from a page brings you here.
+    if (nav && backTarget) DisposableEffect(current) {
+        st.focusNav = { runCatching { current.requestFocus() } }
+        onDispose { if (st.navFocused) st.navFocused = false }
+    }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A focus group (moving between its entries never reads as leaving and coming back) whose way in is the current
     // entry; if the TV's focus search still picks another, focus moves to the current one a frame later.
     return this.onFocusChanged { f ->
+        if (nav) st.navFocused = f.hasFocus
         if (f.hasFocus && !had) {
             had = true
             scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { current.requestFocus() } }

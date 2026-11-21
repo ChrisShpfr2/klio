@@ -155,10 +155,11 @@ fun GlassDesign() {
                 .leftEdge { sideOpen = true },
         ) {
             when (s.page) {
-                Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(start = sideW, top = 34.dp)) { GalleryHome() } else GlassHome(listState, topFocus, heroFocus, sideW)
+                Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(start = sideW)) { GalleryHome(style = CardStyle.OVERLAY, header = { GlassGalleryHeader() }, focusFirstTile = true) } else GlassHome(listState, topFocus, heroFocus, sideW)
                 Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.OVERLAY)
                 Page.HISTORY -> HistoryPage(CardStyle.OVERLAY)
                 Page.CHANNEL -> ChannelPage(CardStyle.OVERLAY)
+                Page.PLAYLIST -> PlaylistPage(CardStyle.OVERLAY)
                 Page.SEARCH -> SearchPage()
                 Page.SETTINGS -> SettingsPage()
                 Page.SHORTS -> ShortsGrid()
@@ -242,7 +243,7 @@ private fun GlassSidebar(modifier: Modifier, current: FocusRequester) {
     val items = navEntries(setOf(NavKind.SEARCH))
     val currentPage = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
     // No box around it: the sidebar sits right on the picture, as in the screenshot.
-    Column(modifier.padding(horizontal = 4.dp, vertical = 6.dp).menuEnter(current)) {
+    Column(modifier.padding(horizontal = 4.dp, vertical = 6.dp).menuEnter(current, nav = true)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Focusable(onClick = { s.glassTop = false; s.go(Page.SEARCH) }) { f ->
                 Box(Modifier.size(40.dp).clip(CircleShape).background(if (f) t.selectedNavBg else Color.Transparent), contentAlignment = Alignment.Center) {
@@ -314,7 +315,7 @@ private fun GlassTopBar(current: FocusRequester, onUp: () -> Unit) {
         val tabs = listOf(Page.HOME to "Home", Page.SHORTS to "Shorts", Page.SUBSCRIPTIONS to "Subscriptions", Page.YOU to "You")
         val on = tabs.firstOrNull { it.first == s.page }?.first ?: Page.HOME
         Row(
-            Modifier.clip(CircleShape).background(Color(0x40FFFFFF)).border(1.dp, t.glassBorder, CircleShape).padding(5.dp).menuEnter(current),
+            Modifier.clip(CircleShape).background(Color(0x40FFFFFF)).border(1.dp, t.glassBorder, CircleShape).padding(5.dp).menuEnter(current, nav = true),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             tabs.forEach { (p, label) ->
@@ -432,6 +433,23 @@ private fun GlassHome(listState: androidx.compose.foundation.lazy.LazyListState,
             val firstRow = first
             first = false
             item(key = "row:" + kind.name, contentType = "row") { HomeRowView(kind, homeRows, up, 0.dp, initialFocus = firstRow && !cfg.heroOn) }
+        }
+    }
+}
+
+/** Glass's Home as a gallery keeps its hero mood: the greeting over the picture of the video you're on, its title and numbers. */
+@Composable
+private fun GlassGalleryHeader() {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val cfg = LocalConfig.current
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxWidth().height(250.dp).padding(start = 24.dp, top = 70.dp, end = 420.dp)) {
+        if (cfg.greeting) T(greeting(ctx) + " ♡", 40.sp, t.text, FontWeight.Medium, maxLines = 2, lineHeight = 46.sp)
+        Spacer(Modifier.weight(1f))
+        s.focused?.let { f ->
+            T(f.title ?: "", 17.sp, t.text, FontWeight.SemiBold, maxLines = 1)
+            if (cfg.heroStats) VideoStats(f, Modifier.padding(top = 4.dp), 13.sp)
         }
     }
 }

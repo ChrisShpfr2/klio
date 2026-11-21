@@ -105,6 +105,13 @@ class LumenQuickService : AccessibilityService() {
                         "open" -> show()
                         "close" -> close()
                         "key" -> { val k = i.getIntExtra("key", 0); panelKey(KeyEvent(KeyEvent.ACTION_DOWN, k)); panelKey(KeyEvent(KeyEvent.ACTION_UP, k)) }
+                        // Tests: switch the design and which designs show Home as a gallery, then restart Klio.
+                        "design" -> {
+                            log("test: design was ${LumenPrefs.design(c)} gallery_designs was ${c.getSharedPreferences("lumen_config", Context.MODE_PRIVATE).getString("gallery_designs", "GALLERY")}")
+                            i.getStringExtra("name")?.let { n -> runCatching { LumenPrefs.setDesign(c, Design.valueOf(n)) } }
+                            i.getStringExtra("gallery")?.let { g -> c.getSharedPreferences("lumen_config", Context.MODE_PRIVATE).edit().putString("gallery_designs", g).commit() }
+                            launch(Intent(c, LumenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        }
                     }
                 }
             }, android.content.IntentFilter("app.lumentv.tv.QUICK_TEST"), "android.permission.DUMP", null, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
@@ -139,7 +146,16 @@ class LumenQuickService : AccessibilityService() {
     private fun trigger(): String = getSharedPreferences("lumen_quick", Context.MODE_PRIVATE).getString("global_trigger", "menu2") ?: "menu2"
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
-        if (e.keyCode == KeyEvent.KEYCODE_MENU || e.keyCode == KeyEvent.KEYCODE_HOME) log("key ${e.keyCode} action ${e.action} repeat ${e.repeatCount} open ${open.value} front $foreground")
+        if (e.keyCode !in DPAD_KEYS) log("key ${e.keyCode} action ${e.action} repeat ${e.repeatCount} open ${open.value} front $foreground")
+        // The remote's mic / search key while Klio is in front: Klio's search, ready to type or speak. (While you're
+        // in the search field with the keyboard up it's left alone, for Fire TV's own voice typing.)
+        if (e.keyCode in VOICE_KEYS && foreground == packageName && !open.value && !Ime.visible) {
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+                launch(Intent(this, LumenActivity::class.java).putExtra(LumenActivity.EXTRA_SEARCH, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+            return true
+        }
         if (e.keyCode == KeyEvent.KEYCODE_HOME && trigger() == "home") return homeKey(e)
         if (open.value) return panelKey(e)
         if (e.keyCode != KeyEvent.KEYCODE_MENU || trigger() == "home") return false
@@ -542,6 +558,9 @@ class LumenQuickService : AccessibilityService() {
     }
 
     companion object {
+        private val DPAD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
+        /** Search, voice assist, assist (what TV remotes' mic buttons send). */
+        private val VOICE_KEYS = setOf(KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST)
         var instance: LumenQuickService? = null
             private set
 

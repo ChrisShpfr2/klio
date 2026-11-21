@@ -75,7 +75,21 @@ object LumenExplore {
         if (parts.all { it.isEmpty() }) emit(emptyList())
     }
 
+    /** Settings → Home → For You on "YouTube's own": Explore keeps YouTube's order too (nothing re-ranked or hidden). */
+    private fun youtubeOrder(): Boolean =
+        app?.getSharedPreferences("lumen_config", Context.MODE_PRIVATE)?.getString("recs_v2", "YOUTUBE") != "LUMEN"
+
     private fun build(h: Hub, parts: List<List<Row>>): List<Row> {
+        if (youtubeOrder()) {
+            // YouTube's own order: its category feed first, then its searches, taking turns; no repeats.
+            val lists = parts.map { rows -> rows.flatMap { it.videos }.filter { !it.isShorts } }
+            val merged = interleave(lists.map { it to 4 })
+            val shorts = parts.flatten().flatMap { it.videos }.filter { it.isShorts }.distinctBy { it.videoId }
+            return listOfNotNull(
+                merged.takeIf { it.isNotEmpty() }?.let { Row(h.label, it, null, "explore:${h.name}:yt") },
+                shorts.takeIf { it.size >= 4 }?.let { Row("${h.label} Shorts", it, null, "explore:${h.name}:shorts") },
+            ) + parts.flatten().filter { it.group != null }.map { it.copy(key = "explore:${h.name}:raw:" + it.key) }
+        }
         val seen = seenIds()
         val affinity = affinity()
         val entries = LinkedHashMap<String, Pair<Video, Int>>()

@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -298,14 +299,34 @@ fun SearchPage() {
     }
 
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    // The remote's mic / search key: straight into the field, keyboard up.
+    LaunchedEffect(s.searchFocusTick) { if (s.searchFocusTick > 0) { delay(250); runCatching { field.requestFocus() }; kb?.show() } }
     val cfg = LocalConfig.current
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // After a search, focus goes to the first result as soon as there is one (not to whatever is near — the menu).
+    val firstResult = remember { FocusRequester() }
+    val searchButton = remember { FocusRequester() }
+    var wantResults by remember { mutableStateOf(false) }
     fun go() {
         val q = text.trim(); if (q.isEmpty()) return
         submit(q); cfg.rememberSearch(q); kb?.hide()
-        // Straight down to the results.
-        scope.launch { delay(250); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+        wantResults = true
+        // Off the field, so the keyboard closes; the results take focus when they arrive.
+        runCatching { searchButton.requestFocus() }
+    }
+    // Back on the TV's keyboard closes it — and leaves the field too (new words search).
+    var fieldHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        var was = Ime.visible
+        snapshotFlow { Ime.visible }.collect { v ->
+            if (was && !v && fieldHasFocus) {
+                if (text.isNotBlank() && text.trim() != submitted) go()
+                else if (submitted.isNotBlank()) { wantResults = true; runCatching { searchButton.requestFocus() } }
+                else runCatching { searchButton.requestFocus() }
+            }
+            was = v
+        }
     }
     var filter by remember { mutableStateOf(SearchFilter.ALL) }
     Column(Modifier.fillMaxSize()) {
@@ -326,9 +347,10 @@ fun SearchPage() {
                     // Fire TV's keyboard has no Search key, only Next (and others have Done / Go): all of them search.
                     keyboardActions = KeyboardActions(onSearch = { go() }, onNext = { go() }, onDone = { go() }, onGo = { go() }, onSend = { go() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { f ->
-                        // Closing the TV's keyboard (Back) with new words searches too.
-                        if (fieldFocused && !f.isFocused && text.isNotBlank() && text != submitted) go()
+                        // Leaving the field with new words searches too.
+                        if (fieldFocused && !f.isFocused && text.isNotBlank() && text.trim() != submitted) go()
                         fieldFocused = f.isFocused
+                        fieldHasFocus = f.isFocused
                     }.onPreviewKeyEvent { k ->
                         val e = k.nativeKeyEvent
                         // Up / Down leave the field (the text field would keep them for its cursor).
@@ -343,7 +365,7 @@ fun SearchPage() {
             Spacer(Modifier.width(14.dp))
             MicButton(listening) { dictate() }
             Spacer(Modifier.width(12.dp))
-            Pill("Search", false, icon = LumenIcons.Search) { go() }
+            Pill("Search", false, Modifier.focusRequester(searchButton), icon = LumenIcons.Search) { go() }
         }
         if (listening) T("Listening…  $partial", 18.sp, t.accent, FontWeight.Medium, modifier = Modifier.padding(start = Space.page + 24.dp, top = 10.dp))
         hint?.let { T(it, 15.sp, t.textDim, maxLines = 2, modifier = Modifier.padding(start = Space.page + 24.dp, top = 10.dp)) }
@@ -358,7 +380,7 @@ fun SearchPage() {
             LazyRow(contentPadding = PaddingValues(horizontal = Space.page, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchFilter.values().toList()) { f -> Pill(f.label, filter == f, onFocusSelect = false) { filter = f } }
             }
-            Box(Modifier.weight(1f)) { SearchResults(submitted, filter) }
+            Box(Modifier.weight(1f)) { SearchResults(submitted, filter, firstResult, wantResults) { wantResults = false } }
         }
     }
 }
@@ -384,7 +406,7 @@ enum class SearchFilter(val label: String, val options: Int) {
  * out (Settings → Search & voice).
  */
 @Composable
-fun SearchResults(q: String, filter: SearchFilter) {
+fun SearchResults(q: String, filter: SearchFilter, first: FocusRequester? = null, takeFocus: Boolean = false, onFocused: () -> Unit = {}) {
     val s = LocalState.current
     val cfg = LocalConfig.current
     val ctx = LocalContext.current
@@ -397,6 +419,10 @@ fun SearchResults(q: String, filter: SearchFilter) {
         !cfg.searchHideWatched || (v.videoId !in watched && v.percentWatched < 30f)
     }.let { cfg.keep(it, cap = false) }
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    // The first result takes focus once it's there (after a search).
+    if (takeFocus && first != null && (videos.isNotEmpty() || channels.isNotEmpty())) LaunchedEffect(q, filter, videos.size > 0) {
+        kotlinx.coroutines.delay(120); runCatching { grid.scrollToItem(0); first.requestFocus() }; onFocused()
+    }
     LazyVerticalGrid(
         GridCells.Fixed(4), state = grid, modifier = Modifier.upWithinList(grid),
         contentPadding = PaddingValues(start = Space.page, end = Space.page, top = 10.dp, bottom = 60.dp),
@@ -406,7 +432,7 @@ fun SearchResults(q: String, filter: SearchFilter) {
         if (channels.isNotEmpty()) item(span = full) {
             Column {
                 T("Channels", 18.sp, LocalLumen.current.text, FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(22.dp)) { items(channels) { c -> ChannelBubble(c, 84.dp) } }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(22.dp)) { items(channels) { c -> ChannelBubble(c, 84.dp, if (c === channels.first() && first != null) Modifier.focusRequester(first) else Modifier) } }
             }
         }
         when {
@@ -415,7 +441,7 @@ fun SearchResults(q: String, filter: SearchFilter) {
             else -> items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
                 val v = videos[i]
                 if (i >= videos.size - 8) LaunchedEffect(videos.size) { f.rows.value.lastOrNull()?.let { s.more(key, it) } }
-                VideoCard(v, 260.dp, CardStyle.BELOW, onFocus = { s.focused = it }, showMeta = true)
+                VideoCard(v, 260.dp, CardStyle.BELOW, if (i == 0 && channels.isEmpty() && first != null) Modifier.focusRequester(first) else Modifier, onFocus = { s.focused = it }, showMeta = true)
             }
         }
     }
@@ -423,10 +449,10 @@ fun SearchResults(q: String, filter: SearchFilter) {
 
 /** A channel as a round picture with its name; OK opens its page. */
 @Composable
-fun ChannelBubble(c: Video, size: Dp) {
+fun ChannelBubble(c: Video, size: Dp, modifier: Modifier = Modifier) {
     val s = LocalState.current
     val t = LocalLumen.current
-    Focusable(Modifier.width(size + 30.dp), onClick = { s.openChannel(c) }) { f ->
+    Focusable(modifier.width(size + 30.dp), onClick = { s.openChannel(c) }) { f ->
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.size(size).focusLook(f, size / 2, ring = false).clip(CircleShape).background(t.surface).then(if (f) Modifier.border(3.dp, t.focusBrush, CircleShape) else Modifier)) {
                 NetImage(c.cardImageUrl, Modifier.fillMaxSize(), size = 240)

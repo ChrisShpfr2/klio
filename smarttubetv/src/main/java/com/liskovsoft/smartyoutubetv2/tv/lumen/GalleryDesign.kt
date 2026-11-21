@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,6 +72,7 @@ fun GalleryDesign() {
                     Page.LIVE -> LivePage(CardStyle.LIVE)
                     Page.HISTORY -> HistoryPage(CardStyle.BELOW)
                     Page.CHANNEL -> ChannelPage(CardStyle.BELOW)
+                    Page.PLAYLIST -> PlaylistPage(CardStyle.BELOW)
                 }
             }
         }
@@ -89,7 +91,7 @@ private fun GalleryTop(current: FocusRequester) {
     Row(Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         KlioMark(24.dp)
         Spacer(Modifier.width(28.dp))
-        Row(Modifier.menuEnter(current), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.menuEnter(current, nav = true), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             items.forEach { n ->
                 val sel = n.kind == on
                 val m = if (sel) Modifier.focusRequester(current) else Modifier
@@ -151,7 +153,12 @@ fun interleave(lists: List<Pair<List<Video>, Int>>): List<Video> {
 }
 
 @Composable
-fun GalleryHome(startPad: androidx.compose.ui.unit.Dp = Space.page) {
+fun GalleryHome(
+    startPad: androidx.compose.ui.unit.Dp = Space.page,
+    style: CardStyle = CardStyle.BELOW,
+    header: (@Composable () -> Unit)? = null,
+    focusFirstTile: Boolean = header == null,
+) {
     val s = LocalState.current
     val cfg = LocalConfig.current
     val kinds = cfg.rowsInOrder().filter { cfg.rowOn(it) }
@@ -169,45 +176,60 @@ fun GalleryHome(startPad: androidx.compose.ui.unit.Dp = Space.page) {
     val videos = remember(raw, cfg.filterKey()) { cfg.keep(raw.distinctBy { it.videoId ?: it.playlistId ?: it.title }, cap = false) }
     val shorts = cat == HomeRowKind.SHORTS
     val cols = if (shorts) 6 else 4
-
-    Column(Modifier.fillMaxSize()) {
-        val current = remember { FocusRequester() }
-        val filters = remember { FocusRequester() }
-        // Categories on the left, Refresh + Filters on the right side of the same line.
-        Row(Modifier.fillMaxWidth().padding(end = Space.page), verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(Modifier.weight(1f).menuEnter(current), contentPadding = PaddingValues(start = startPad, end = 16.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                item(key = "all") { Pill("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != null) { catName = null } }
-                items(shownKinds, key = { it.name }) { k -> Pill(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != k) { catName = k.name } }
-            }
-            FilterButtons(onRefresh = { s.refreshRecs() }, first = filters)
+    val current = remember { FocusRequester() }
+    val filters = remember { FocusRequester() }
+    val grid = rememberLazyGridState()
+    // A new category starts at its first row (under the design's own top part).
+    LaunchedEffect(catName) { if (catName != null) runCatching { grid.scrollToItem(if (header != null) 1 else 0) } }
+    // The first tile takes focus when Home opens (not when you're moving through the tabs) — unless the design's own
+    // top part (a hero with Play) takes it.
+    val firstTile = remember { FocusRequester() }
+    var focusedOnce by remember { mutableStateOf(false) }
+    if (focusFirstTile && !focusedOnce && videos.isNotEmpty()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); if (FocusGate.auto) runCatching { firstTile.requestFocus() }; focusedOnce = true }
+    val full = { _: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope -> GridItemSpan(cols) }
+    // One scrolling page: the design's own top part, the categories (with Refresh + Filters on the right), then tiles.
+    LazyVerticalGrid(
+        GridCells.Fixed(cols), state = grid, modifier = Modifier.fillMaxSize().upWithinList(grid),
+        contentPadding = PaddingValues(start = startPad, end = Space.page, top = 6.dp, bottom = 60.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(26.dp),
+    ) {
+        if (header != null) item(span = full, key = "header", contentType = "header") {
+            // Full width (out of the grid's side padding), as the design draws it.
+            Box(Modifier.padding(end = 0.dp).layoutFullWidth(startPad)) { header() }
         }
-        FilterPanel(startPad = startPad)
-        Spacer(Modifier.height(14.dp))
-        val grid = rememberLazyGridState()
-        LaunchedEffect(catName) { runCatching { grid.scrollToItem(0) } }
-        // The first tile takes focus when Home opens (not when you're moving through the tabs).
-        val firstTile = remember { FocusRequester() }
-        var focusedOnce by remember { mutableStateOf(false) }
-        if (!focusedOnce && videos.isNotEmpty()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); if (FocusGate.auto) runCatching { firstTile.requestFocus() }; focusedOnce = true }
-        LazyVerticalGrid(
-            GridCells.Fixed(cols), state = grid, modifier = Modifier.weight(1f).upWithinList(grid, upTo = current),
-            contentPadding = PaddingValues(start = startPad, end = Space.page, top = 6.dp, bottom = 60.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(26.dp),
-        ) {
-            when {
-                videos.isEmpty() && home.loading.value -> item(span = { GridItemSpan(cols) }) { Loading() }
-                videos.isEmpty() && !LumenData.signedIn && cat != null -> item(span = { GridItemSpan(cols) }) { SignInHint() }
-                videos.isEmpty() -> item(span = { GridItemSpan(cols) }) { Empty(if (PageFilter.active) "Nothing matches these filters" else "Nothing here yet") }
-                else -> items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
-                    if (i >= videos.size - 8) LaunchedEffect(videos.size) { loadMore(s, cat) }
-                    val v = videos[i]
-                    val m = if (i == 0) Modifier.focusRequester(firstTile) else Modifier
-                    if (shorts || v.isShorts) ShortCard(v, 180.dp, onFocus = { s.focused = it }, modifier = m)
-                    else VideoCard(v, 270.dp, CardStyle.BELOW, m, onFocus = { s.focused = it }, showMeta = true)
+        item(span = full, key = "tabs", contentType = "tabs") {
+            Column {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(Modifier.weight(1f).menuEnter(current), contentPadding = PaddingValues(end = 16.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item(key = "all") { Pill("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != null) { catName = null } }
+                        items(shownKinds, key = { it.name }) { k -> Pill(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != k) { catName = k.name } }
+                    }
+                    FilterButtons(onRefresh = { s.refreshRecs() }, first = filters)
                 }
+                FilterPanel(startPad = 0.dp)
+            }
+        }
+        when {
+            videos.isEmpty() && home.loading.value -> item(span = full) { Loading() }
+            videos.isEmpty() && !LumenData.signedIn && cat != null -> item(span = full) { SignInHint() }
+            videos.isEmpty() -> item(span = full) { Empty(if (PageFilter.active) "Nothing matches these filters" else "Nothing here yet") }
+            else -> items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
+                if (i >= videos.size - 8) LaunchedEffect(videos.size) { loadMore(s, cat) }
+                val v = videos[i]
+                // Up from the first row goes to the categories, wherever along the row you are.
+                val m = (if (i == 0) Modifier.focusRequester(firstTile) else Modifier).then(if (i < cols) Modifier.focusProperties { up = current } else Modifier)
+                if (shorts || v.isShorts) ShortCard(v, 180.dp, onFocus = { s.focused = it }, modifier = m)
+                else VideoCard(v, 270.dp, style, m, onFocus = { s.focused = it }, showMeta = true)
             }
         }
     }
+}
+
+/** Lets a full-width grid item reach the screen's left edge again (the grid pads its items by [startPad]). */
+private fun Modifier.layoutFullWidth(startPad: androidx.compose.ui.unit.Dp): Modifier = this.layout { measurable, constraints ->
+    val extra = (startPad.roundToPx() + Space.page.roundToPx())
+    val p = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra, minWidth = (constraints.minWidth + extra).coerceAtMost(constraints.maxWidth + extra)))
+    layout(constraints.maxWidth, p.height) { p.place(-startPad.roundToPx(), 0) }
 }
 
 /** Up from the filter bar goes to the category tabs (the one you're on), wherever you are along the bar. */

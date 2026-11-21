@@ -70,7 +70,7 @@ fun NeonDesign() {
                 NeonTopRight()
                 Box(Modifier.weight(1f)) {
                     when (s.page) {
-                        Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome(startPad = 0.dp) else NeonHome()
+                        Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome(startPad = 0.dp, style = CardStyle.BELOW, header = { NeonPicks() }) else NeonHome()
                         Page.LIVE -> NeonLive()
                         Page.SUBSCRIPTIONS -> NeonSubscriptions()
                         Page.SHORTS -> ShortsGrid()
@@ -79,6 +79,7 @@ fun NeonDesign() {
                         Page.LIBRARY -> LibraryPage(CardStyle.BELOW)
                         Page.HISTORY -> HistoryPage(CardStyle.BELOW)
                         Page.CHANNEL -> ChannelPage(CardStyle.BELOW)
+                        Page.PLAYLIST -> PlaylistPage(CardStyle.BELOW)
                         Page.SEARCH -> SearchPage()
                         Page.SETTINGS -> SettingsPage()
                     }
@@ -95,7 +96,7 @@ private fun NeonSidebar(modifier: Modifier, current: androidx.compose.ui.focus.F
     // Live first, as Neon Live's sidebar.
     val items = navEntries().sortedBy { if (it.kind == NavKind.LIVE) 0 else if (it.kind == NavKind.HOME) -1 else 1 }
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
-    Column(modifier.background(Color(0x66000000)).padding(horizontal = 12.dp, vertical = 22.dp).menuEnter(current)) {
+    Column(modifier.background(Color(0x66000000)).padding(horizontal = 12.dp, vertical = 22.dp).menuEnter(current, nav = true)) {
         Box(Modifier.padding(start = 8.dp, bottom = 18.dp)) { RedLogo(30.dp) }
         items.forEach { n -> SideItem(if (cfg.sidebarLabels) n.kind.label else "", n.icon, n.kind.page == on, compact = true, modifier = if (n.kind.page == on) Modifier.focusRequester(current) else Modifier) { s.go(n.kind.page) } }
         Spacer(Modifier.weight(1f))
@@ -123,6 +124,28 @@ private fun SectionLabel(text: String, live: Boolean = false, seeAll: (() -> Uni
         if (live) T("((●)) ", 18.sp, t.live, FontWeight.Bold)
         T(text, if (live) 18.sp else 26.sp, t.text, FontWeight.Bold, modifier = Modifier.weight(1f))
         if (seeAll != null) Pill("See all →", false, onClick = seeAll)
+    }
+}
+
+/** Neon's "Picked for you" — one large feature card and the next picks — on top of its gallery. */
+@Composable
+private fun NeonPicks() {
+    val s = LocalState.current
+    val cfg = LocalConfig.current
+    val home = s.feed("home") { LumenData.home() }
+    val (pickTitle, pickList) = heroPick("Picked for you 🔥", forYouVideos())
+    val picks = cfg.keep(pickList.filter { !it.isShorts })
+    Column(Modifier.padding(start = 0.dp)) {
+        SectionLabel(pickTitle)
+        if (picks.isEmpty()) { if (home.loading.value) Loading() else Empty("Sign in for picks made for you.") }
+        else LazyRow(contentPadding = PaddingValues(end = 40.dp, top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
+            items(picks.take(8).distinctBy { it.videoId ?: it.title }, key = { it.videoId ?: it.title ?: "" }) { v ->
+                val first = v === picks.first()
+                val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+                if (first) LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); if (FocusGate.auto) runCatching { fr.requestFocus() } }
+                VideoCard(v, if (first) 430.dp else 220.dp, CardStyle.BELOW, if (first) Modifier.focusRequester(fr) else Modifier, big = first, onFocus = { s.focused = it })
+            }
+        }
     }
 }
 

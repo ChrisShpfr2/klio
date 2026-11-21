@@ -89,6 +89,7 @@ fun CinematicDesign() {
                     Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.BELOW)
                     Page.HISTORY -> HistoryPage(CardStyle.BELOW)
                     Page.CHANNEL -> ChannelPage(CardStyle.BELOW)
+                    Page.PLAYLIST -> PlaylistPage(CardStyle.BELOW)
                 }
             }
         }
@@ -101,7 +102,7 @@ private fun CineSidebar(modifier: Modifier, current: androidx.compose.ui.focus.F
     val cfg = LocalConfig.current
     val items = navEntries()
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
-    Column(modifier.background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 22.dp).menuEnter(current)) {
+    Column(modifier.background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 22.dp).menuEnter(current, nav = true)) {
         Box(Modifier.padding(start = 8.dp, bottom = 18.dp)) { RedLogo(30.dp) }
         items.forEach { n -> SideItem(if (cfg.sidebarLabels) n.kind.label else "", n.icon, n.kind.page == on, compact = true, modifier = if (n.kind.page == on) Modifier.focusRequester(current) else Modifier) { s.go(n.kind.page) } }
         Spacer(Modifier.weight(1f))
@@ -125,7 +126,7 @@ private fun CineTopBar(compact: Boolean) {
         if (compact) { RedLogo(26.dp); Spacer(Modifier.width(10.dp)); T("Klio", 22.sp, t.text, FontWeight.Bold); Spacer(Modifier.width(24.dp)); RoundIcon(LumenIcons.Search) { s.go(Page.SEARCH) } }
         Spacer(Modifier.weight(1f))
         val cfg = LocalConfig.current
-        Row(Modifier.menuEnter(CineTabs.focus), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.menuEnter(CineTabs.focus, nav = true, backTarget = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CINE_TABS.forEachIndexed { i, label ->
                 Pill(label, s.page == Page.HOME && s.tab == i, if (i == s.tab) Modifier.focusRequester(CineTabs.focus) else Modifier, onFocusSelect = cfg.menuOnFocus && s.tab != i) { s.page = Page.HOME; s.tab = i }
             }
@@ -144,7 +145,7 @@ private fun CineHome(list: androidx.compose.foundation.lazy.LazyListState) {
         CineTopBar(compact = false)
         Box(Modifier.weight(1f)) {
             when (s.tab) {
-                0 -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(top = 8.dp)) { GalleryHome() } else CineForYou(list)
+                0 -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) CineGallery() else CineForYou(list)
                 1 -> CineLive()
                 2 -> FeedGrid("subs", 4, CardStyle.BELOW) { LumenData.subscriptions() }
                 else -> FeedRows("playlists", CardStyle.BELOW, empty = "Sign in to see your library.") { LumenData.playlists() }
@@ -171,40 +172,7 @@ private fun CineForYou(list: androidx.compose.foundation.lazy.LazyListState) {
     val hero = picks.getOrNull(index)
     val filtersFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LazyColumn(state = list, modifier = Modifier.upWithinList(list), contentPadding = PaddingValues(bottom = 60.dp)) {
-        if (cfg.heroOn) item(key = "hero", contentType = "hero") {
-            // Back up into the hero: the list goes all the way to the top (the tabs above stay reachable).
-            Box(Modifier.fillMaxWidth().height(520.dp * cfg.heroSize.fraction).scrollTopOnFocus(list, scope)) {
-                Crossfade(hero, Modifier.cached(), animationSpec = tween(if (cfg.animations) 600 else 0), label = "cineHero") { h ->
-                    Box(Modifier.fillMaxSize().padding(start = 300.dp)) {
-                        if (h != null) NetImageBest(if (cfg.hdPictures) hiResUrls(h) else listOfNotNull(h.cardImageUrl), Modifier.fillMaxSize(), size = 1280)
-                        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to t.background, 0.4f to Color.Transparent)))
-                    }
-                }
-                Box(Modifier.fillMaxSize().cached().background(Brush.horizontalGradient(0.15f to t.background, 0.6f to Color(0x660A0A0C), 1f to Color.Transparent)).background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to t.background)))
-                Column(Modifier.align(Alignment.CenterStart).padding(start = Space.page).width(520.dp)) {
-                    T(pickTitle, 15.sp, t.textDim, FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
-                    T(hero?.title ?: if (home.loading.value) "Loading…" else "Sign in for recommendations", 40.sp, t.text, FontWeight.Bold, maxLines = 2, lineHeight = 44.sp)
-                    Spacer(Modifier.height(8.dp))
-                    T(hero?.author ?: "", 15.sp, t.textDim)
-                    if (cfg.heroStats) VideoStats(hero, Modifier.padding(top = 6.dp), 14.sp)
-                    Spacer(Modifier.height(20.dp))
-                    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                    var focusedOnce by remember { androidx.compose.runtime.mutableStateOf(false) }
-                    if (hero != null && !focusedOnce) LaunchedEffect(Unit) { delay(200); if (FocusGate.auto) runCatching { playFocus.requestFocus() }; focusedOnce = true }
-                    if (hero != null && cfg.heroPlayButton) Focusable(Modifier.focusRequester(playFocus).focusProperties { up = CineTabs.focus }, onClick = { LumenData.play(ctx, hero) }) { f ->
-                        Row(
-                            Modifier.focusLook(f, 30.dp, ring = false).clip(CircleShape).background(Color.White)
-                                .then(if (f) Modifier.border(3.dp, Color(0x99FFFFFF), CircleShape) else Modifier).padding(horizontal = 22.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) { Icon(LumenIcons.Play, 18.dp, Color.Black); Spacer(Modifier.width(8.dp)); T("Play now", 16.sp, Color.Black, FontWeight.SemiBold) }
-                    }
-                }
-                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    picks.indices.forEach { i -> Box(Modifier.size(if (i == index) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (i == index) Color.White else Color(0x66FFFFFF))) }
-                }
-            }
-        }
+        if (cfg.heroOn) item(key = "hero", contentType = "hero") { CineHero(Modifier.scrollTopOnFocus(list, scope)) }
         // The rows from Settings → Home, in their order (Live only when someone you follow is live now).
         var first = true
         // Up from the first row goes to Refresh / Filters (not past them to the tabs).
@@ -215,6 +183,58 @@ private fun CineForYou(list: androidx.compose.foundation.lazy.LazyListState) {
         }
     }
 }
+
+/** Cinematic's rotating hero (the picks of For You, one after another), with Play now. Used by the rows and the gallery. */
+@Composable
+private fun CineHero(modifier: Modifier = Modifier) {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val ctx = LocalContext.current
+    val cfg = LocalConfig.current
+    val home = s.feed("home") { LumenData.home() }
+    val (pickTitle, pickList) = heroPick("Recommended for you", forYouVideos())
+    val picks = pickList.filter { !it.isShorts }.take(5)
+    var index by remember { mutableIntStateOf(0) }
+    val speed = cfg.heroSpeed
+    LaunchedEffect(picks.size, speed) { while (picks.isNotEmpty() && speed.ms > 0) { delay(speed.ms); index = (index + 1) % picks.size } }
+    val hero = picks.getOrNull(index)
+    // Back up into the hero: the list goes all the way to the top (the tabs above stay reachable).
+    Box(Modifier.fillMaxWidth().height(520.dp * cfg.heroSize.fraction).then(modifier)) {
+        Crossfade(hero, Modifier.cached(), animationSpec = tween(if (cfg.animations) 600 else 0), label = "cineHero") { h ->
+            Box(Modifier.fillMaxSize().padding(start = 300.dp)) {
+                if (h != null) NetImageBest(if (cfg.hdPictures) hiResUrls(h) else listOfNotNull(h.cardImageUrl), Modifier.fillMaxSize(), size = 1280)
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to t.background, 0.4f to Color.Transparent)))
+            }
+        }
+        Box(Modifier.fillMaxSize().cached().background(Brush.horizontalGradient(0.15f to t.background, 0.6f to Color(0x660A0A0C), 1f to Color.Transparent)).background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to t.background)))
+        Column(Modifier.align(Alignment.CenterStart).padding(start = Space.page).width(520.dp)) {
+            T(pickTitle, 15.sp, t.textDim, FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            T(hero?.title ?: if (home.loading.value) "Loading…" else "Sign in for recommendations", 40.sp, t.text, FontWeight.Bold, maxLines = 2, lineHeight = 44.sp)
+            Spacer(Modifier.height(8.dp))
+            T(hero?.author ?: "", 15.sp, t.textDim)
+            if (cfg.heroStats) VideoStats(hero, Modifier.padding(top = 6.dp), 14.sp)
+            Spacer(Modifier.height(20.dp))
+            val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            var focusedOnce by remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (hero != null && !focusedOnce) LaunchedEffect(Unit) { delay(200); if (FocusGate.auto) runCatching { playFocus.requestFocus() }; focusedOnce = true }
+            if (hero != null && cfg.heroPlayButton) Focusable(Modifier.focusRequester(playFocus).focusProperties { up = CineTabs.focus }, onClick = { LumenData.play(ctx, hero) }) { f ->
+                Row(
+                    Modifier.focusLook(f, 30.dp, ring = false).clip(CircleShape).background(Color.White)
+                        .then(if (f) Modifier.border(3.dp, Color(0x99FFFFFF), CircleShape) else Modifier).padding(horizontal = 22.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Icon(LumenIcons.Play, 18.dp, Color.Black); Spacer(Modifier.width(8.dp)); T("Play now", 16.sp, Color.Black, FontWeight.SemiBold) }
+            }
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            picks.indices.forEach { i -> Box(Modifier.size(if (i == index) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (i == index) Color.White else Color(0x66FFFFFF))) }
+        }
+    }
+}
+
+/** Cinematic's Home as a gallery: the rotating hero stays on top, the categories and tiles under it. */
+@Composable
+private fun CineGallery() = GalleryHome(style = CardStyle.BELOW, header = { CineHero() }, focusFirstTile = false)
 
 @Composable
 private fun CineLive() {

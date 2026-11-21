@@ -74,7 +74,7 @@ data class CustomMood(val id: String, val name: String, val bg: Long, val a1: Lo
 }
 
 /** How Home's For You is made. */
-enum class RecsMode(override val label: String) : Choice { LUMEN("Klio (YouTube + your history)"), YOUTUBE("YouTube's only") }
+enum class RecsMode(override val label: String) : Choice { YOUTUBE("YouTube's own (as on YouTube)"), LUMEN("Klio's mix (re-ranked)") }
 
 /** The rows Home can show, in the listener's order. */
 enum class HomeRowKind(val label: String) {
@@ -160,7 +160,8 @@ class LumenConfig(private val c: Context) {
     // Mood, profiles, recommendations, search
     var mood by en("mood", Mood.DESIGN, Mood.values())
     var welcomeScreen by bool("welcome", true)
-    var recs by en("recs", RecsMode.LUMEN, RecsMode.values())
+    // YouTube's own recommendations by default (a new key, so earlier installs switch too); Klio's mix is opt-in.
+    var recs by en("recs_v2", RecsMode.YOUTUBE, RecsMode.values())
     var searchHideWatched by bool("search_hide_watched", true)
     var recentSearches by str("recent_searches", "")
     /** Accounts left out of "Who's watching?" and the profile switcher (by e-mail or name, one per line). */
@@ -270,7 +271,7 @@ class LumenConfig(private val c: Context) {
             putBoolean("hide_watched", hideWatched); putBoolean("hide_shorts", hideShorts); putBoolean("hide_live", hideLiveInFeeds)
             putBoolean("hide_upcoming", hideUpcoming); putString("min_length", minLength.name); putString("blocked_words", blockedWords)
             putBoolean("menu_on_focus", menuOnFocus); putBoolean("hd_pictures", hdPictures)
-            putString("mood", mood.name); putBoolean("welcome", welcomeScreen); putString("recs", recs.name)
+            putString("mood", mood.name); putBoolean("welcome", welcomeScreen); putString("recs_v2", recs.name)
             putBoolean("search_hide_watched", searchHideWatched); putString("recent_searches", recentSearches); putString("hidden_accounts", hiddenAccounts)
             putString("gallery_designs", galleryDesigns); putString("custom_moods", customMoods); putString("custom_mood", customMood)
         }.apply()

@@ -64,7 +64,7 @@ fun StudioDesign() {
             StudioRail(rail)
             Box(Modifier.weight(1f).fillMaxHeight().leftEdge { runCatching { rail.requestFocus() } }) {
                 when (s.page) {
-                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) Box(Modifier.padding(top = 24.dp)) { GalleryHome(startPad = 8.dp) } else StudioHome()
+                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome(startPad = 8.dp, header = { StudioPreview() }, focusFirstTile = true) else StudioHome()
                     Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.BELOW)
                     Page.SEARCH -> SearchPage()
                     Page.SETTINGS -> SettingsPage()
@@ -75,6 +75,7 @@ fun StudioDesign() {
                     Page.LIVE -> LivePage(CardStyle.LIVE)
                     Page.HISTORY -> HistoryPage(CardStyle.BELOW)
                     Page.CHANNEL -> ChannelPage(CardStyle.BELOW)
+                    Page.PLAYLIST -> PlaylistPage(CardStyle.BELOW)
                 }
             }
         }
@@ -89,7 +90,7 @@ private fun StudioRail(current: FocusRequester) {
     val items = navEntries()
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind ?: NavKind.HOME
     Column(
-        Modifier.width(76.dp).fillMaxHeight().background(Color(0x59000000)).padding(vertical = 22.dp).menuEnter(current),
+        Modifier.width(76.dp).fillMaxHeight().background(Color(0x59000000)).padding(vertical = 22.dp).menuEnter(current, nav = true),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         LumenLogo(30.dp, showName = false)
@@ -131,6 +132,32 @@ fun sectionVideos(kind: HomeRowKind): Pair<String, List<Video>> {
         HomeRowKind.HISTORY -> "Watch history" to (LumenHistory.all(ctx) + s.feed("history") { LumenData.history() }.rows.value.flatMap { it.videos }).distinctBy { it.videoId }
         HomeRowKind.PLAYLISTS -> "Your playlists" to s.feed("playlists") { LumenData.playlists() }.rows.value.flatMap { it.videos }
         else -> kind.label to s.feed("hub:" + kind.name) { LumenData.hub(Hub.valueOf(kind.name)) }.rows.value.flatMap { it.videos }
+    }
+}
+
+/** Studio's preview panel (the video you're on, its picture on the right) on top of its gallery. */
+@Composable
+private fun StudioPreview() {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val cfg = LocalConfig.current
+    var shown by remember { mutableStateOf<Video?>(null) }
+    LaunchedEffect(Unit) { snapshotFlow { s.focused ?: s.heroDefault }.collectLatest { kotlinx.coroutines.delay(300); shown = it } }
+    Box(Modifier.fillMaxWidth().height(210.dp).padding(start = 8.dp, top = 20.dp, end = Space.page).clip(RoundedCornerShape(18.dp)).background(t.surface)) {
+        Crossfade(shown, Modifier.fillMaxSize().cached(), animationSpec = tween(if (cfg.animations) 350 else 0), label = "studioG") { v ->
+            Box(Modifier.fillMaxSize()) {
+                if (v != null) NetImageBest(if (cfg.hdPictures) hiResUrls(v) else listOfNotNull(v.cardImageUrl), Modifier.fillMaxSize().padding(start = 300.dp), size = 960)
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.28f to t.surface, 0.6f to t.surface.copy(alpha = 0.55f), 1f to Color.Transparent)))
+            }
+        }
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 26.dp, end = 420.dp)) {
+            T("NOW SELECTED", 12.sp, t.accent, FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            T(shown?.title ?: "", 24.sp, t.text, FontWeight.Bold, maxLines = 2, lineHeight = 28.sp)
+            Spacer(Modifier.height(6.dp))
+            T(listOfNotNull(shown?.let { runCatching { it.getAuthor() }.getOrNull() }, shown?.let { LumenData.viewsOf(it) }).joinToString(" • "), 13.sp, t.textDim)
+            if (cfg.heroStats) VideoStats(shown, Modifier.padding(top = 6.dp), 13.sp)
+        }
     }
 }
 

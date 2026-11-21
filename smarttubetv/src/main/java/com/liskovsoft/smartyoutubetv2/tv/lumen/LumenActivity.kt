@@ -9,6 +9,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,7 +30,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /** The places every design can show (each design picks which it offers and how it reaches them). */
-enum class Page { HOME, SHORTS, EXPLORE, SUBSCRIPTIONS, YOU, LIBRARY, LIVE, SEARCH, SETTINGS, HUB, HISTORY, CHANNEL }
+enum class Page { HOME, SHORTS, EXPLORE, SUBSCRIPTIONS, YOU, LIBRARY, LIVE, SEARCH, SETTINGS, HUB, HISTORY, CHANNEL, PLAYLIST }
 
 /** A feed being loaded or shown. */
 class Feed {
@@ -53,6 +57,8 @@ class LumenState(private val activity: LumenActivity) {
     /** The Apple TV-style quick settings (≡ on the remote). */
     var quickOpen by mutableStateOf(false)
     var searchQuery by mutableStateOf("")
+    /** Bumped to put focus in the search field (and open the keyboard). */
+    var searchFocusTick by mutableStateOf(0)
     /** The page's own Back (e.g. back up to Home's hero); true when it used the key. */
     var onBack: (() -> Boolean)? = null
     /** Scrolls Home back to its hero (the top tabs' Home and Up use it). */
@@ -71,6 +77,21 @@ class LumenState(private val activity: LumenActivity) {
         channel = v; page = Page.CHANNEL
     }
     fun closeChannel() { page = beforeChannel }
+
+    /** The playlist the playlist page shows, and the page to return to from it. */
+    var playlist by mutableStateOf<Video?>(null)
+    private var beforePlaylist = Page.HOME
+    fun openPlaylist(v: Video) {
+        if (page != Page.PLAYLIST) beforePlaylist = page
+        playlist = v; page = Page.PLAYLIST
+    }
+    fun closePlaylist() { page = beforePlaylist }
+
+    /** Whether the design's main menu (sidebar / top tabs) has focus, and how to put focus there (Back from a page). */
+    var navFocused by mutableStateOf(false)
+    var focusNav: (() -> Unit)? = null
+    /** When "Press Back again to exit" was shown (0 = not showing). */
+    var exitHintAt by mutableStateOf(0L)
 
     /** Glass: you're moving along the top tab bar (it stays, the sidebar steps aside). */
     var glassTop by mutableStateOf(false)
@@ -116,6 +137,9 @@ class LumenState(private val activity: LumenActivity) {
     fun go(p: Page) { page = p; tab = 0 }
 }
 
+/** Whether the TV's on-screen keyboard is showing (Back on it closes it without the app seeing the key). */
+object Ime { var visible by mutableStateOf(false) }
+
 /** Back for what's being changed right now (a setting row, a text field); the newest first. */
 object BackStack {
     private val handlers = mutableListOf<() -> Boolean>()
@@ -149,6 +173,11 @@ class LumenActivity : ComponentActivity() {
         Quick.applyWindow(this)
         LumenDimmer.apply(this)
         setContent { LumenRoot(state) }
+        // Follow the keyboard: the search field leaves when Back closes it.
+        window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
+            val v = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) ?: false
+            if (v != Ime.visible) Ime.visible = v
+        }
         // Every channel SmartTube would open (menus, the player's "More from this channel", search) opens in Lumen.
         com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter.sExternalOpener =
             com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter.ExternalOpener { ctx, id, item -> openChannelFrom(ctx, id, item) }
@@ -168,7 +197,17 @@ class LumenActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /** Klio's search, with the field ready (the remote's mic key, or the search key). */
+    fun openSearch() {
+        if (!::state.isInitialized) return
+        state.welcome = false
+        FocusGate.byClick()
+        state.go(Page.SEARCH)
+        state.searchFocusTick++
+    }
+
     private fun handleIntent(i: android.content.Intent?) {
+        if (i?.getBooleanExtra(EXTRA_SEARCH, false) == true) { i.removeExtra(EXTRA_SEARCH); openSearch(); return }
         val id = i?.getStringExtra(EXTRA_CHANNEL) ?: return
         if (!::state.isInitialized) return
         state.welcome = false
@@ -178,6 +217,7 @@ class LumenActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_CHANNEL = "lumen_channel"
+        const val EXTRA_SEARCH = "lumen_search"
         const val EXTRA_TITLE = "lumen_channel_title"
         const val EXTRA_PICTURE = "lumen_channel_picture"
 
@@ -249,14 +289,28 @@ class LumenActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_UP) BackStack.pop()
             return true
         }
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+        // Back, as YouTube's TV app does it: from a page to the menu; in the menu to Home; on Home's menu, once more
+        // (after "Press Back again to exit") leaves Klio.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action != KeyEvent.ACTION_UP) return true
             if (state.onBack?.invoke() == true) return true
             if (state.page == Page.CHANNEL) { state.closeChannel(); return true }
+            if (state.page == Page.PLAYLIST) { state.closePlaylist(); return true }
+            val toMenu = state.focusNav
+            if (!state.navFocused && toMenu != null) {
+                toMenu()
+                if (state.page == Page.HOME && state.tab == 0) state.exitHintAt = System.currentTimeMillis()
+                return true
+            }
             if (state.page != Page.HOME) { state.go(Page.HOME); return true }
             if (state.tab != 0) { state.tab = 0; return true }
+            if (System.currentTimeMillis() - state.exitHintAt < 3000) { finish(); return true }
+            state.exitHintAt = System.currentTimeMillis()
+            return true
         }
-        if (event.keyCode == KeyEvent.KEYCODE_SEARCH && event.action == KeyEvent.ACTION_UP) {
-            state.go(Page.SEARCH); return true
+        if (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST || event.keyCode == KeyEvent.KEYCODE_ASSIST) {
+            if (event.action == KeyEvent.ACTION_UP && !Ime.visible) openSearch()
+            if (!Ime.visible) return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -276,6 +330,20 @@ fun TvCanvas(fontScale: Float = 1f, content: @Composable () -> Unit) {
     val metrics = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics
     val d = maxOf(metrics.widthPixels, metrics.heightPixels) / 1280f
     CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d, fontScale), content = content)
+}
+
+/** "Press Back again to exit Klio", for three seconds after the first Back on Home. */
+@Composable
+private fun ExitHint(state: LumenState) {
+    val showing = state.exitHintAt > 0
+    androidx.compose.runtime.LaunchedEffect(state.exitHintAt) { if (state.exitHintAt > 0) { kotlinx.coroutines.delay(3000); state.exitHintAt = 0 } }
+    androidx.compose.animation.AnimatedVisibility(showing, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        Box(Modifier.fillMaxSize().padding(bottom = 48.dp), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color(0xE6202024)).padding(horizontal = 26.dp, vertical = 12.dp)) {
+                T("Press Back again to exit Klio", 16.sp, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.text.font.FontWeight.Medium)
+            }
+        }
+    }
 }
 
 @Composable
@@ -306,6 +374,7 @@ private fun LumenRootInner(state: LumenState) {
             ProfileSwitcher(state.profilesOpen) { state.profilesOpen = false }
             if (!state.welcome) UpdatePrompt()
             if (state.welcome) WelcomeScreen { state.welcome = false }
+            ExitHint(state)
             BrightnessLayer()
             QuickSettingsPanel(state.quickOpen) { state.quickOpen = false }
         }

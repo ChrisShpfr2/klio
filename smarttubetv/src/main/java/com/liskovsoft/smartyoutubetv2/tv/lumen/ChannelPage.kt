@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video
 
-private enum class ChannelTab(val label: String) { HOME("Home"), LATEST("Latest"), POPULAR("Most popular"), SHORTS("Shorts"), LIVE("Live"), PLAYLISTS("Playlists") }
+private enum class ChannelTab(val label: String) { LATEST("Latest"), POPULAR("Most popular"), SHORTS("Shorts"), LIVE("Live"), PLAYLISTS("Playlists"), HOME("Featured") }
 
 /**
  * A channel, organized as YouTube does and then some:
@@ -65,6 +65,8 @@ fun ChannelPage(style: CardStyle) {
     val shelfVideos = shelves.rows.value.flatMap { it.videos }
     val latest = (sorted.rows.value.firstOrNull()?.videos ?: shelves.rows.value.firstOrNull { r -> r.videos.any { !it.isShorts && it.videoId != null } }?.videos).orEmpty()
         .filter { it.videoId != null && !it.isShorts }
+        // Newest first (YouTube's "Latest" already is; the shelf fallback may not be).
+        .let { l -> if (l.all { LumenRecs.hasAge(it) }) l.sortedBy { LumenRecs.hoursAgo(it) } else l }
     val all = (latest + shelfVideos + sorted.rows.value.flatMap { it.videos }).distinctBy { it.videoId ?: it.playlistId ?: it.title }
     val uploads = all.filter { it.videoId != null && !it.isShorts && !it.isLive }
     val popular = sorted.rows.value.getOrNull(1)?.videos?.takeIf { it.isNotEmpty() } ?: uploads.sortedByDescending { LumenRecs.views(it) ?: 0L }
@@ -176,6 +178,10 @@ private fun ChannelGrid(videos: List<Video>, style: CardStyle, shorts: Boolean, 
     val s = LocalState.current
     val grid = rememberLazyGridState()
     val cols = if (shorts) 6 else 4
+    // Opening a channel puts focus on its newest video (once; moving along the tabs doesn't pull focus away).
+    val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    var focusedOnce by androidx.compose.runtime.remember { mutableStateOf(false) }
+    if (!focusedOnce && videos.isNotEmpty()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); if (FocusGate.auto) runCatching { first.requestFocus() }; focusedOnce = true }
     LazyVerticalGrid(
         GridCells.Fixed(cols), state = grid, modifier = Modifier.upWithinList(grid),
         contentPadding = PaddingValues(start = Space.page, end = Space.page, bottom = 60.dp),
@@ -185,7 +191,8 @@ private fun ChannelGrid(videos: List<Video>, style: CardStyle, shorts: Boolean, 
         items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
             if (i >= videos.size - 8) LaunchedEffect(videos.size) { more() }
             val v = videos[i]
-            if (shorts || v.isShorts) ShortCard(v, 190.dp, onFocus = { s.focused = it }) else VideoCard(v, 260.dp, style, onFocus = { s.focused = it }, showMeta = true)
+            val m = if (i == 0) Modifier.focusRequester(first) else Modifier
+            if (shorts || v.isShorts) ShortCard(v, 190.dp, onFocus = { s.focused = it }, modifier = m) else VideoCard(v, 260.dp, style, m, onFocus = { s.focused = it }, showMeta = true)
         }
     }
 }

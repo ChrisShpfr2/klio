@@ -134,6 +134,11 @@ object LumenData {
     /** Search with YouTube's filters (SearchOptions: type, upload date, sort, live…); 0 = YouTube's default. */
     fun search(q: String, options: Int) = if (options == 0) search(q) else rows { content.getSearchObserve(q, options) }
 
+    /** A playlist's videos (as SmartTube loads them for its own playlist screen; "more" continues it). */
+    fun playlist(c: Context, v: Video): Flow<List<Row>> = group {
+        com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelUploadsPresenter.instance(c).obtainUploadsObservable(v)
+    }
+
     /** A channel's shelves as YouTube shows them (Videos, Shorts, Live, Playlists, featured…). */
     fun channel(id: String) = rows { content.getChannelObserve(id) }
 
@@ -248,7 +253,12 @@ object LumenData {
     /** Finished streams in these rows (shown under the live ones, never mixed in). */
     fun endedIn(rows: List<Row>): List<Video> = rows.flatMap { it.videos }.filter { endedLive(it) }.distinctBy { it.videoId }
 
-    fun open(c: Context, v: Video) = VideoActionPresenter.instance(c).apply(v)
+    /** Opens an item: a playlist opens in Klio's playlist page, everything else as SmartTube would. */
+    fun open(c: Context, v: Video) {
+        val a = c as? LumenActivity
+        if (a != null && v.videoId == null && v.playlistId != null && !v.isChannel) { a.state.openPlaylist(v); return }
+        VideoActionPresenter.instance(c).apply(v)
+    }
     fun play(c: Context, v: Video) = PlaybackPresenter.instance(c).openVideo(v)
     fun menu(c: Context, v: Video) = VideoMenuPresenter.instance(c).showMenu(v)
     fun channel(c: Context, v: Video) = ChannelPresenter.instance(c).openChannel(v)

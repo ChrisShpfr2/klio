@@ -69,7 +69,7 @@ fun OrbitDesign() {
             OrbitTabs(tabs)
             Box(Modifier.weight(1f).leftEdge { runCatching { tabs.requestFocus() } }) {
                 when (s.page) {
-                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome() else OrbitHome(shelf)
+                    Page.HOME -> if (LocalConfig.current.homeView(LocalState.current.design) == HomeView.GALLERY) GalleryHome(style = CardStyle.POSTER, header = { OrbitShelf(shelf) }, focusFirstTile = true) else OrbitHome(shelf)
                     Page.EXPLORE, Page.HUB -> ExplorePage(CardStyle.POSTER)
                     Page.SEARCH -> SearchPage()
                     Page.SETTINGS -> SettingsPage()
@@ -80,6 +80,7 @@ fun OrbitDesign() {
                     Page.LIVE -> LivePage(CardStyle.LIVE)
                     Page.HISTORY -> HistoryPage(CardStyle.POSTER)
                     Page.CHANNEL -> ChannelPage(CardStyle.POSTER)
+                    Page.PLAYLIST -> PlaylistPage(CardStyle.POSTER)
                 }
             }
         }
@@ -101,7 +102,7 @@ private fun OrbitTabs(current: FocusRequester) {
         Spacer(Modifier.weight(1f))
         Row(
             Modifier.clip(CircleShape).background(Color(0x40141822)).background(Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0AFFFFFF))))
-                .border(1.dp, Color(0x40FFFFFF), CircleShape).padding(5.dp).menuEnter(current),
+                .border(1.dp, Color(0x40FFFFFF), CircleShape).padding(5.dp).menuEnter(current, nav = true),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { n ->
@@ -118,6 +119,23 @@ private fun OrbitTabs(current: FocusRequester) {
         Clock()
         RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
         if (cfg.topAvatar) { Spacer(Modifier.width(12.dp)); ProfileButton(40.dp) }
+    }
+}
+
+/** Orbit's top shelf — the video you're on, big — above its gallery of posters. */
+@Composable
+private fun OrbitShelf(shelf: Video?) {
+    val s = LocalState.current
+    val t = LocalLumen.current
+    val cfg = LocalConfig.current
+    val ctx = LocalContext.current
+    val home = s.feed("home") { LumenData.home() }
+    Column(Modifier.fillMaxWidth().height(if (cfg.heroSize == HeroSize.COMPACT) 170.dp else 230.dp).padding(start = Space.page, end = 520.dp, top = 24.dp)) {
+        val v = shelf
+        T(v?.title ?: if (home.loading.value) "Loading…" else "", 34.sp, t.text, FontWeight.Bold, maxLines = 2, lineHeight = 38.sp)
+        Spacer(Modifier.height(8.dp))
+        T(listOfNotNull(v?.let { runCatching { it.getAuthor() }.getOrNull() }, v?.let { LumenData.viewsOf(it) }).joinToString(" • "), 15.sp, t.textDim)
+        if (cfg.heroStats) VideoStats(v, Modifier.padding(top = 6.dp), 14.sp)
     }
 }
 
