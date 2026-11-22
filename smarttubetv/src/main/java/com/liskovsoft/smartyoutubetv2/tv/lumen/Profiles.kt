@@ -56,6 +56,13 @@ private fun choices(hidden: String): List<Choice2> {
 }
 
 private fun pick(ctx: android.content.Context, c: Choice2) {
+    // In Klio: the whole switch (account, login, settings, a fresh start as that profile).
+    val a = ctx as? LumenActivity
+    if (a != null) when (c) {
+        is Choice2.Acc -> { if (!c.a.isSelected) a.switchProfile(c.a, c.a.name ?: c.a.email ?: "profile"); return }
+        Choice2.Guest -> { if (LumenData.signedIn) a.switchProfile(null, "No account"); return }
+        Choice2.Add -> Unit
+    }
     when (c) {
         is Choice2.Acc -> if (!c.a.isSelected) LumenData.selectAccount(ctx, c.a)
         Choice2.Guest -> if (LumenData.signedIn) LumenData.selectAccount(ctx, null)

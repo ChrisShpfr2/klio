@@ -70,6 +70,8 @@ class LumenState(private val activity: LumenActivity) {
     private var beforeChannel = Page.HOME
     /** The profile switcher (the account picture) and the welcome screen (who's watching?). */
     var profilesOpen by mutableStateOf(false)
+    /** The profile being switched to ("Switching to …" covers the screen meanwhile). */
+    var switching by mutableStateOf<String?>(null)
     var welcome by mutableStateOf(config.welcomeScreen && !LumenActivity.skipWelcome.also { LumenActivity.skipWelcome = false })
 
     fun openChannel(v: Video) {
@@ -174,6 +176,7 @@ class LumenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (LumenPrefs.design(this) == Design.CLASSIC) { openClassic(); return }
+        if (intent?.getBooleanExtra(EXTRA_SKIP_WELCOME, false) == true) skipWelcome = true
         // The settings of the profile in use (switched elsewhere, e.g. in SmartTube's settings).
         ProfileSettings.sync(this)
         KlioPlayerDefaults.apply(this)
@@ -216,11 +219,40 @@ class LumenActivity : ComponentActivity() {
      * settings — every feed loads again at once.
      */
     fun accountChanged() {
-        if (!::state.isInitialized || isFinishing || isDestroyed) return
+        if (!::state.isInitialized || isFinishing || isDestroyed || state.switching != null) return
+        // SmartTube tells us late (on a background thread): nothing to do when it's the switch we already made.
+        if (LumenData.signedIn == lastSigned && LumenData.accountsSignature == lastAccounts) return
         lastSigned = LumenData.signedIn
         lastAccounts = LumenData.accountsSignature
         if (ProfileSettings.sync(this)) { skipWelcome = true; recreate(); return }
         state.refreshAll(); state.accountTick++
+    }
+
+    /**
+     * Switching profile, in order: select the account, drop SmartTube's cached login and fetch the new account's
+     * (so nothing loads as the old one), load that profile's settings, then start Klio fresh as that profile —
+     * straight to its Home, with its own feed. "Switching to …" covers the screen meanwhile.
+     */
+    fun switchProfile(account: com.liskovsoft.mediaserviceinterfaces.oauth.Account?, label: String) {
+        if (!::state.isInitialized || state.switching != null) return
+        state.profilesOpen = false
+        state.switching = label
+        lifecycleScope.launch {
+            // SmartTube's presenter wants the main thread; the login fetch is network.
+            LumenData.selectAccount(this@LumenActivity, account)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().invalidateCache() }
+                runCatching { com.liskovsoft.youtubeapi.service.YouTubeSignInService.instance().checkAuth() }
+            }
+            ProfileSettings.sync(this@LumenActivity)
+            LumenExplore.reset()
+            LumenRecs.shownBefore.clear()
+            startActivity(
+                android.content.Intent(this@LumenActivity, LumenActivity::class.java).putExtra(EXTRA_SKIP_WELCOME, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+        }
     }
 
     /** Klio's search, with the field ready (the remote's mic key, or the search key). */
@@ -247,6 +279,7 @@ class LumenActivity : ComponentActivity() {
         private var listening = false
         /** Set before Klio starts again for another profile: straight to Home, no "Who's watching?". */
         @Volatile var skipWelcome = false
+        const val EXTRA_SKIP_WELCOME = "lumen_skip_welcome"
         const val EXTRA_CHANNEL = "lumen_channel"
         const val EXTRA_SEARCH = "lumen_search"
         const val EXTRA_TITLE = "lumen_channel_title"
@@ -298,6 +331,7 @@ class LumenActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!::state.isInitialized) return super.dispatchKeyEvent(event)
+        if (state.switching != null) return true
         // ≡ (Menu) opens and closes the quick settings (Info / Guide too, for remotes without ≡); Back closes them first.
         if (event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_INFO || event.keyCode == KeyEvent.KEYCODE_GUIDE) {
             if (event.action == KeyEvent.ACTION_UP) state.quickOpen = !state.quickOpen
@@ -365,6 +399,21 @@ fun TvCanvas(fontScale: Float = 1f, content: @Composable () -> Unit) {
     CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d, fontScale), content = content)
 }
 
+/** "Switching to Mely…" while the profile changes (Klio then starts again as that profile). */
+@Composable
+private fun SwitchingScreen(name: String) {
+    val t = LocalLumen.current
+    Box(Modifier.fillMaxSize().background(t.background), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            LumenLogo(52.dp, glow = true)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 30.dp))
+            T("Switching to $name…", 28.sp, t.text, androidx.compose.ui.text.font.FontWeight.SemiBold)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 8.dp))
+            T("Loading this profile's settings and feed", 15.sp, t.textDim)
+        }
+    }
+}
+
 /** "Press Back again to exit Klio", for three seconds after the first Back on Home. */
 @Composable
 private fun ExitHint(state: LumenState) {
@@ -410,8 +459,9 @@ private fun LumenRootInner(state: LumenState) {
             if (!state.welcome) UpdatePrompt()
             if (state.welcome) WelcomeScreen { state.welcome = false }
             ExitHint(state)
+            state.switching?.let { SwitchingScreen(it) }
             // The BTC price window (drawn here when the quick-settings service, which shows it over every app, is off).
-            if (BtcTicker.on && LumenQuickService.instance == null) Box(Modifier.fillMaxSize().padding(top = 20.dp, end = 24.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) { BtcTickerCard() }
+            if (BtcTicker.on && LumenQuickService.instance == null) Box(Modifier.fillMaxSize().padding(top = 92.dp, end = 24.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) { BtcTickerCard() }
             BrightnessLayer()
             QuickSettingsPanel(state.quickOpen) { state.quickOpen = false }
         }

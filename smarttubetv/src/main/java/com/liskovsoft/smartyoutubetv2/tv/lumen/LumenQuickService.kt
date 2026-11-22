@@ -415,8 +415,8 @@ class LumenQuickService : AccessibilityService() {
         val o = OverlayOwner().also { it.start(); tickerOwner = it }
         val cv = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
-            // It steps aside while the quick settings are open (they use the right side).
-            setContent { TvCanvas { if (!open.value) Box(Modifier.padding(top = 20.dp, end = 24.dp)) { BtcTickerCard() } } }
+            // Under the apps' top bars (their buttons stay visible); it steps aside while the quick settings are open.
+            setContent { TvCanvas { if (!open.value) Box(Modifier.padding(top = 92.dp, end = 24.dp)) { BtcTickerCard() } } }
         }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,

@@ -171,6 +171,8 @@ object LumenExplore {
 
     @Volatile private var ytSeen: Set<String> = emptySet()
     @Volatile private var ytSeenAt = 0L
+    /** Another profile: forget the last one's watch history. */
+    fun reset() { ytSeen = emptySet(); ytSeenAt = 0L }
     /** YouTube's watch history (kept ten minutes), so Explore leaves out what you watched on other devices too. */
     private suspend fun loadYtSeen() {
         if (System.currentTimeMillis() - ytSeenAt < 10 * 60_000) return
