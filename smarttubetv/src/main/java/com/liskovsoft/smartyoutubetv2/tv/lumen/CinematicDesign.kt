@@ -104,7 +104,7 @@ private fun CineSidebar(modifier: Modifier, current: androidx.compose.ui.focus.F
     val cfg = LocalConfig.current
     val items = navEntries()
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
-    Column(modifier.background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 22.dp).menuEnter(current, nav = true, side = true)) {
+    Column(modifier.background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 22.dp).loopFocus(true).menuEnter(current, nav = true, side = true)) {
         Box(Modifier.padding(start = 8.dp, bottom = 18.dp)) { RedLogo(30.dp) }
         items.forEach { n -> SideItem(if (cfg.sidebarLabels) n.kind.label else "", n.icon, n.kind.page == on, compact = true, modifier = if (n.kind.page == on) Modifier.focusRequester(current) else Modifier) { s.go(n.kind.page) } }
         Spacer(Modifier.weight(1f))
@@ -122,7 +122,7 @@ private fun CineTopBar(compact: Boolean) {
     val t = LocalLumen.current
     Row(
         Modifier.fillMaxWidth().background(if (compact) Brush.verticalGradient(listOf(Color(0xF2000000), Color.Transparent)) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)))
-            .padding(horizontal = Space.page, vertical = 20.dp),
+            .padding(horizontal = Space.page, vertical = 20.dp).loopFocus(false),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (compact) { RedLogo(26.dp); Spacer(Modifier.width(10.dp)); T("Klio", 22.sp, t.text, FontWeight.Bold); Spacer(Modifier.width(24.dp)); RoundIcon(LumenIcons.Search) { s.go(Page.SEARCH) } }

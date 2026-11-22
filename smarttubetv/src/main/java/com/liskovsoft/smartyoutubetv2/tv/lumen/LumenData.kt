@@ -16,6 +16,7 @@ import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.async
@@ -128,7 +129,7 @@ object LumenData {
     fun kids() = rows { content.kidsHomeObserve }
     fun playlists() = rows { content.playlistRowsObserve }
     fun subscriptions() = group { content.subscriptionsObserve }
-    fun history() = group { content.historyObserve }
+    fun history() = group { content.historyObserve }.onEach { learnProgress(it) }
     fun shorts() = group { content.shortsObserve }
     fun recommended() = group { content.recommendedObserve }
     fun channels() = group { content.subscribedChannelsByNewContentObserve }
@@ -229,6 +230,80 @@ object LumenData {
         else -> n.toString()
     }
 
+    @Volatile private var app: Context? = null
+    fun init(c: Context) { app = c.applicationContext }
+
+    /**
+     * How much of a video you've watched (0–100): YouTube's mark from the feed, or what the player saved on this TV —
+     * whichever is further (YouTube's mark comes late, and only when history is on).
+     */
+    fun progress(v: Video): Float {
+        val yt = maxOf(v.percentWatched.coerceAtLeast(0f), v.videoId?.let { ytWatched[it] } ?: 0f)
+        val c = app ?: return yt
+        val st = v.videoId?.let { runCatching { com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.instance(c).getByVideoId(it) }.getOrNull() }
+        val local = if (st != null && st.durationMs > 0) (st.positionMs * 100f / st.durationMs).coerceIn(0f, 100f) else 0f
+        return maxOf(yt, local)
+    }
+
+    /**
+     * How far you got in each video on YouTube itself (phone, computer, other TVs), from your YouTube watch history —
+     * feeds like Home don't carry it, so every card looks it up here.
+     */
+    private val ytWatched = java.util.concurrent.ConcurrentHashMap<String, Float>()
+    /** Bumps when [ytWatched] learned something (cards redraw their progress). */
+    val progressTick = androidx.compose.runtime.mutableIntStateOf(0)
+    @Volatile private var ytLoadedAt = 0L
+
+    private fun learnProgress(rows: List<Row>) {
+        var n = 0
+        rows.flatMap { it.videos }.forEach { v ->
+            val id = v.videoId ?: return@forEach
+            if (v.percentWatched > 0f && v.percentWatched > (ytWatched[id] ?: 0f)) { ytWatched[id] = v.percentWatched; n++ }
+        }
+        if (n > 0) progressTick.intValue++
+    }
+
+    /** Reads the first pages of your YouTube history (at most every two minutes). */
+    suspend fun loadYtProgress(force: Boolean = false) {
+        if (!signedIn || (!force && System.currentTimeMillis() - ytLoadedAt < 120_000)) return
+        ytLoadedAt = System.currentTimeMillis()
+        val first = kotlinx.coroutines.withTimeoutOrNull(15_000) { runCatching { history().first { it.isNotEmpty() } }.getOrNull() } ?: return
+        learnProgress(first.map { all(it, 200) })
+    }
+
+    /** Before playing: YouTube's position (from another device) when it's further along than the card knew. */
+    fun withYtPosition(v: Video): Video {
+        val yt = v.videoId?.let { ytWatched[it] } ?: return v
+        if (yt > v.percentWatched && yt < 98f) v.percentWatched = yt
+        return v
+    }
+
+    /** Loads a row to its end (up to [max] videos), page by page. */
+    suspend fun all(row: Row, max: Int = 300): Row {
+        var r = row
+        while (r.videos.size < max) { r = more(r) ?: break }
+        return r
+    }
+
+    private val AGE_PART = Regex("\\d+\\s*(second|sekunde|minute|hour|stunde|day|tag|week|woche|month|monat|year|jahr)", RegexOption.IGNORE_CASE)
+
+    /** When it came out, from what the feed sent ("3 days ago", "vor 3 Tagen", "Streamed 5 hours ago"); null if not sent. */
+    fun ageOf(v: Video): String? = v.secondTitle?.toString()?.split("•", "·")?.map { it.trim() }
+        ?.firstOrNull { p -> AGE_PART.containsMatchIn(p) && (p.contains("ago", true) || p.contains("vor ", true) || p.contains("Streamed", true) || p.contains("Premiered", true)) }
+
+    private val dates = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun cachedDate(id: String?): String? = id?.let { dates[it] }
+
+    /** The upload date from the video's own page, for cards whose feed didn't send one (kept; four at a time). */
+    suspend fun publishedDate(v: Video): String? {
+        val id = v.videoId ?: return null
+        dates[id]?.let { return it }
+        return gate.withPermit {
+            dates[id] ?: runCatching { service.mediaItemService.getMetadataObserve(id).await() }.getOrNull()?.publishedDate
+                ?.takeIf { it.isNotBlank() }?.also { dates[id] = it }
+        }
+    }
+
     /** The views and age a card shows ("12M views • 1 month ago"), from what the feed sent. */
     fun viewsOf(v: Video): String? = v.secondTitle?.toString()?.split("•", "·")?.map { it.trim() }
         ?.filter { p -> p.contains("view", true) || p.contains("watching", true) || p.contains("ago", true) || p.contains("Aufruf", true) || p.contains("vor ", true) }
@@ -262,9 +337,9 @@ object LumenData {
     fun open(c: Context, v: Video) {
         val a = c as? LumenActivity
         if (a != null && v.videoId == null && v.playlistId != null && !v.isChannel) { a.state.openPlaylist(v); return }
-        VideoActionPresenter.instance(c).apply(v)
+        VideoActionPresenter.instance(c).apply(withYtPosition(v))
     }
-    fun play(c: Context, v: Video) = PlaybackPresenter.instance(c).openVideo(v)
+    fun play(c: Context, v: Video) = PlaybackPresenter.instance(c).openVideo(withYtPosition(v))
     fun menu(c: Context, v: Video) = VideoMenuPresenter.instance(c).showMenu(v)
     fun channel(c: Context, v: Video) = ChannelPresenter.instance(c).openChannel(v)
     /** Signed out: SmartTube's sign-in (a code for youtube.com/activate). Signed in: its account page (switch, add, sign out). */

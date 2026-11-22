@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video
 
 /** How a playlist plays. Remembered for all playlists (Settings live in the page's "Play options"). */
@@ -67,6 +68,18 @@ object PlaylistPrefs {
     /** Another profile's options are in the file now: read them again next time. */
     fun reload() { loaded = false }
     fun save(c: Context) = p(c).edit().putString("order", order.name).putString("start", start.name).putString("sort", sort.name).putString("end", end.name).apply()
+    /** The player's own "at the end" choice, while a playlist plays with its own; put back when you're back in Klio. */
+    private var savedMode: Int? = null
+    fun useMode(c: Context, mode: Int) {
+        val d = com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c)
+        if (savedMode == null) savedMode = d.playbackMode
+        d.setPlaybackMode(mode)
+    }
+    fun restoreMode(c: Context) {
+        val m = savedMode ?: return
+        savedMode = null
+        runCatching { com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c).setPlaybackMode(m) }
+    }
     fun summary() = listOf(order.label, start.label, sort.label).joinToString(" · ")
 }
 
@@ -93,13 +106,14 @@ fun playPlaylist(c: Context, shown: List<Video>, from: Video?) {
     }
     val start = from ?: if (PlaylistPrefs.start == PlStart.CONTINUE) {
         // The one you're in the middle of, else the first you haven't finished.
-        ordered.firstOrNull { it.percentWatched in 1f..94f } ?: ordered.firstOrNull { it.percentWatched < 90f && it.videoId !in LumenHistory.seenIds } ?: ordered.first()
+        ordered.firstOrNull { LumenData.progress(it) in 2f..94f } ?: ordered.firstOrNull { LumenData.progress(it) < 90f && it.videoId !in LumenHistory.seenIds } ?: ordered.first()
     } else ordered.first()
     runCatching {
         val q = com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist.instance()
         q.clear(); q.addAll(ordered); q.setCurrent(start)
         start.fromQueue = true // keep the queue (a video opened from outside it would cut it)
-        com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c).setPlaybackMode(
+        // For this playlist only (put back when you return to Klio).
+        PlaylistPrefs.useMode(c,
             if (PlaylistPrefs.end == PlEnd.STOP) com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerConstants.PLAYBACK_MODE_LIST
             else com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerConstants.PLAYBACK_MODE_ALL,
         )
@@ -123,6 +137,18 @@ fun PlaylistPage(style: CardStyle) {
     val raw = f.rows.value.flatMap { it.videos }.distinctBy { it.videoId ?: it.title }
     val videos = remember(raw, PlaylistPrefs.sort) { sortPlaylist(raw, PlaylistPrefs.sort) }
     var options by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Play takes the whole playlist (all its pages), sorted as chosen — not only what has loaded so far.
+    var starting by remember { mutableStateOf(false) }
+    fun play(from: Video?) {
+        if (starting) return
+        starting = true
+        scope.launch {
+            val full = f.rows.value.map { LumenData.all(it) }.flatMap { it.videos }.distinctBy { it.videoId ?: it.title }
+            playPlaylist(ctx, sortPlaylist(full.ifEmpty { videos }, PlaylistPrefs.sort), from)
+            starting = false
+        }
+    }
     val playButton = remember { FocusRequester() }
     val firstTile = remember { FocusRequester() }
     // Focus lands on Play when the list is there (the most likely next step).
@@ -142,7 +168,7 @@ fun PlaylistPage(style: CardStyle) {
                 T(listOfNotNull(runCatching { pl.getAuthor() }.getOrNull()?.takeIf { it.isNotBlank() }, if (raw.isNotEmpty()) "${raw.size} videos" else null).joinToString(" • "), 15.sp, t.textDim)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Pill(if (PlaylistPrefs.order == PlOrder.SHUFFLE) "Shuffle play" else "Play", true, Modifier.focusRequester(playButton), icon = LumenIcons.Play) { playPlaylist(ctx, videos, null) }
+                    Pill(if (PlaylistPrefs.order == PlOrder.SHUFFLE) "Shuffle play" else "Play", true, Modifier.focusRequester(playButton), icon = LumenIcons.Play) { play(null) }
                     Pill("Play options", options, icon = LumenIcons.Settings) { options = !options }
                     if (!options) T(PlaylistPrefs.summary(), 13.sp, t.textDim, maxLines = 1)
                 }
@@ -172,7 +198,7 @@ fun PlaylistPage(style: CardStyle) {
                 val v = videos[i]
                 if (i >= videos.size - 8) LaunchedEffect(videos.size) { f.rows.value.lastOrNull()?.let { s.more(key, it) } }
                 // OK on a video plays the playlist from there (in the chosen order).
-                VideoCard(v, 260.dp, style, if (i == 0) Modifier.focusRequester(firstTile) else Modifier, onFocus = { s.focused = it }, showMeta = true, onClick = { playPlaylist(ctx, videos, v) })
+                VideoCard(v, 260.dp, style, if (i == 0) Modifier.focusRequester(firstTile) else Modifier, onFocus = { s.focused = it }, showMeta = true, onClick = { play(v) })
             }
         }
     }

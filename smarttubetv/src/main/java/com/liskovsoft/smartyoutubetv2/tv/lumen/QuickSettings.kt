@@ -261,6 +261,15 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         message = KlioAirPlay.toggle(ctx)
                     }
                 }
+                // The minimized video: back to full screen.
+                val pip = remember(visible) { runCatching { com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter.instance(ctx).isInPipMode }.getOrDefault(false) }
+                if (pip) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QuickTile("Back to video", "Full screen", LumenIcons.Play, true, Modifier.weight(1f)) {
+                        onClose()
+                        runCatching { com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager.instance(ctx).startView(com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView::class.java, true) }
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LaunchedEffect(Unit) { BtcTicker.load(ctx) }
                     QuickTile("BTC price", if (BtcTicker.on) BtcTicker.priceText() else "Off", LumenIcons.Chart, BtcTicker.on, Modifier.weight(1f)) {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -68,7 +69,7 @@ fun SettingsPage() {
             // Section tabs.
             // Section tabs: landing on one shows it; coming back from the right lands on the one you were in.
             val fm = androidx.compose.ui.platform.LocalFocusManager.current
-            LazyColumn(Modifier.width(230.dp).fillMaxHeight().menuEnter(current), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
+            LazyColumn(Modifier.width(230.dp).fillMaxHeight().loopFocus(true).menuEnter(current), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
                 items(Section.values().toList()) { sec ->
                     Focusable(
                         (if (sec == section) Modifier.focusRequester(current) else Modifier).fillMaxWidth(),
@@ -260,8 +261,16 @@ private fun LazyListScope.designSection() {
         val ctx = LocalContext.current
         Column {
             Heading("LAYOUT")
-            LazyRow(contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(Design.values().toList()) { d -> DesignCard(d, s.design == d) { LumenPrefs.setDesign(ctx, d); s.design = d; if (d == Design.CLASSIC) (ctx as? LumenActivity)?.recreate() } }
+            LazyRow(contentPadding = PaddingValues(vertical = 14.dp, horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                itemsIndexed(Design.values().toList()) { i, d ->
+                    GrowFromLeft(i == 0) {
+                        DesignCard(d, s.design == d) {
+                            // The new design draws everything again: focus comes back to this card (not the menu).
+                            DesignFocus.pending = d
+                            LumenPrefs.setDesign(ctx, d); s.design = d; if (d == Design.CLASSIC) (ctx as? LumenActivity)?.recreate()
+                        }
+                    }
+                }
             }
             T("Each design has its own layout and logic: Glass Hero (sidebar, hero, Side Peek), Cinematic (top tabs, rotating hero), Neon Live (live first), Orbit (top shelf and floating tabs), Studio (sections and a preview), Gallery (no rows), Mosaic (categories on the left, big and small tiles), Spotlight (full-screen picture, one shelf). Classic is SmartTube's own.", 13.sp, LocalLumen.current.textDim, maxLines = 3, modifier = Modifier.padding(6.dp))
             val c = LocalConfig.current
@@ -545,13 +554,31 @@ private fun LazyListScope.navSection() {
             SwitchRow("Switch pages while moving through menus", "The sidebar and top tabs open a page as you land on it (off: press OK)", c.menuOnFocus) { c.menuOnFocus = it; c.save() }
             Heading("SIDEBAR")
             SwitchRow("Labels", "Off: icons only (a slimmer sidebar)", c.sidebarLabels) { c.sidebarLabels = it; c.save() }
-            NavKind.values().filter { it != NavKind.HOME && it != NavKind.SETTINGS }.forEach { n ->
-                SwitchRow(n.label, null, c.navOn(n)) { on ->
-                    val hidden = c.hiddenNav.split(',').filter { it.isNotBlank() }.toMutableSet()
-                    if (on) hidden.remove(n.name) else hidden += n.name
-                    c.hiddenNav = hidden.joinToString(","); c.save()
+            Heading("SIDEBAR & TOP BAR — OK on an entry, then ▲ ▼ moves it, ◀ ▶ shows or hides it")
+            val order = c.navInOrder()
+            order.forEachIndexed { i, n ->
+                androidx.compose.runtime.key(n) {
+                    fun move(to: Int) {
+                        if (to !in order.indices) return
+                        val m = order.toMutableList(); m.add(to, m.removeAt(i))
+                        c.navOrder = m.joinToString(",") { it.name }; c.save()
+                    }
+                    // Home and Settings always stay (they can move).
+                    val fixed = n == NavKind.HOME || n == NavKind.SETTINGS
+                    fun toggle() {
+                        if (fixed) return
+                        val hidden = c.hiddenNav.split(',').filter { it.isNotBlank() }.toMutableSet()
+                        if (!hidden.remove(n.name)) hidden += n.name
+                        c.hiddenNav = hidden.joinToString(","); c.save()
+                    }
+                    SettingRow(
+                        "${i + 1}. ${n.label}", null, if (fixed) "Always" else if (c.navOn(n)) "Shown" else "Hidden",
+                        onLeft = ::toggle, onRight = ::toggle, onUp = { move(i - 1) }, onDown = { move(i + 1) },
+                        editHint = if (fixed) "▲ ▼ move · OK done" else "▲ ▼ move · ◀ ▶ show / hide · OK done",
+                    )
                 }
             }
+            SettingRow("Reset the menu", "Each design's own order, everything shown", null, onClick = { c.navOrder = ""; c.hiddenNav = ""; c.save() })
         }
     }
 }
@@ -681,11 +708,21 @@ private fun LazyListScope.aboutSection() {
     }
 }
 
+/** The design card to put focus back on after a design change. */
+object DesignFocus { var pending: Design? = null }
+
 @Composable
 private fun DesignCard(d: Design, selected: Boolean, onClick: () -> Unit) {
     val t = LocalLumen.current
     val th = themeFor(d)
-    Focusable(onClick = onClick) { f ->
+    val me = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (DesignFocus.pending == d) {
+            for (i in 0 until 15) { kotlinx.coroutines.delay(80); if (runCatching { me.requestFocus() }.isSuccess) break }
+            DesignFocus.pending = null
+        }
+    }
+    Focusable(Modifier.focusRequester(me), onClick = onClick) { f ->
         Column(
             Modifier.width(250.dp).focusLook(f, 20.dp).clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(th.backdrop.take(3)))

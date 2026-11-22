@@ -185,6 +185,7 @@ class LumenActivity : ComponentActivity() {
         state = LumenState(this)
         current = this
         LumenExplore.init(this)
+        LumenData.init(this)
         Quick.load(this)
         Quick.applyWindow(this)
         LumenDimmer.apply(this)
@@ -308,6 +309,10 @@ class LumenActivity : ComponentActivity() {
         runCatching { ViewManager.instance(this).addTop(this) }
         if (::state.isInitialized) current = this
         if (::state.isInitialized) {
+            // Back from the player: a playlist's "stop at the end" was for that playlist only.
+            PlaylistPrefs.restoreMode(this)
+            // What you watched on YouTube elsewhere (phone, computer): progress bars and where to continue.
+            lifecycleScope.launch { LumenData.loadYtProgress() }
             // Back from the player: what was watched moves to the front of Continue watching.
             state.refresh("history")
             // Something new was watched: For You is worked out again (it leaves out what you've seen).
@@ -379,6 +384,15 @@ class LumenActivity : ComponentActivity() {
             if (!Ime.visible) return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * Back in front (the player minimized into its little window, or closed): focus returns to what you opened —
+     * otherwise nothing has focus and the next key lands in the menu.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::state.isInitialized) window.decorView.postDelayed({ LastOpened.restore() }, 250)
     }
 
     override fun onDestroy() {

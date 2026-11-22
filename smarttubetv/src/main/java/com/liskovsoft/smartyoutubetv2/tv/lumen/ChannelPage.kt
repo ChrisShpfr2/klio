@@ -112,7 +112,7 @@ fun ChannelPage(style: CardStyle) {
         }
         // Tabs.
         val current = remember { FocusRequester() }
-        Row(Modifier.padding(start = Space.page, top = 6.dp, bottom = 12.dp).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(start = Space.page, top = 6.dp, bottom = 12.dp).loopFocus(false).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             tabs.forEach { tb -> Pill(tb.label, shown == tb, if (shown == tb) Modifier.focusRequester(current) else Modifier, onFocusSelect = shown != tb) { tab = tb } }
         }
         Box(Modifier.weight(1f)) {

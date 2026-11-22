@@ -185,6 +185,8 @@ fun Focusable(
 ) {
     var focused by remember { mutableStateOf(false) }
     var longFired by remember { mutableStateOf(false) }
+    // What you opened, so focus can come back to it (after the minimized player, after playback).
+    val me = remember { androidx.compose.ui.focus.FocusRequester() }
     if (selectOnFocus && focused) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(SELECT_DELAY); FocusGate.byMenu(); onClick() }
     Box(
         modifier
@@ -198,13 +200,26 @@ fun Focusable(
                         if ((k.isLongPress || k.repeatCount > 8) && !longFired && onLongClick != null) { longFired = true; onLongClick() }
                         true
                     }
-                    ok && k.action == KeyEvent.ACTION_UP -> { if (!longFired) { FocusGate.byClick(); onClick() }; longFired = false; true }
+                    ok && k.action == KeyEvent.ACTION_UP -> { if (!longFired) { FocusGate.byClick(); LastOpened.req = me; onClick() }; longFired = false; true }
                     else -> false
                 }
             }
+            .focusRequester(me)
             .focusable(),
     ) { content(focused) }
 }
+
+/**
+ * Where a focused card grows from: its centre, or (the first card of a row or grid) its left edge — so it never
+ * spills over the sidebar or gets cut off at the page's edge.
+ */
+val LocalGrowFrom = androidx.compose.runtime.compositionLocalOf { androidx.compose.ui.graphics.TransformOrigin.Center }
+val GROW_FROM_LEFT = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+
+/** Gives [content] (the first card of a row or grid column) a left-edge grow. */
+@Composable
+fun GrowFromLeft(on: Boolean, content: @Composable () -> Unit) =
+    if (on) androidx.compose.runtime.CompositionLocalProvider(LocalGrowFrom provides GROW_FROM_LEFT, content = content) else content()
 
 /** Grows a little and lights up when focused, as each design's focus treatment says. */
 @Composable
@@ -212,7 +227,8 @@ fun Modifier.focusLook(focused: Boolean, corner: Dp, ring: Boolean = true): Modi
     val t = LocalLumen.current
     val s = animateFloatAsState(if (focused) t.focusScale else 1f, tween(if (LocalConfig.current.animations) 140 else 0), label = "focus")
     val shape = RoundedCornerShape(corner)
-    return this.graphicsLayer { scaleX = s.value; scaleY = s.value }.then(
+    val origin = LocalGrowFrom.current
+    return this.graphicsLayer { scaleX = s.value; scaleY = s.value; transformOrigin = origin }.then(
         if (focused && ring) Modifier.border(if (t.design == Design.NEON) 3.dp else 2.5.dp, t.focusBrush, shape) else Modifier,
     )
 }
@@ -222,7 +238,24 @@ fun Modifier.focusLook(focused: Boolean, corner: Dp, ring: Boolean = true): Modi
 enum class CardStyle { OVERLAY, BELOW, LIVE, POSTER }
 
 private fun Video.durationText(): String? = badge?.takeIf { it.isNotBlank() && !LumenData.isLiveNow(this) }
-private fun Video.meta(): String = listOfNotNull(author?.takeIf { it.isNotBlank() }, secondTitle?.toString()?.takeIf { it.isNotBlank() && it != author }).joinToString(" • ")
+/** "Channel • 1.2M views • 3 days ago": the channel once (no @handle or repeat), so the date isn't cut off. */
+private fun Video.meta(): String {
+    val a = author?.trim()?.takeIf { it.isNotBlank() }
+    val parts = secondTitle?.toString()?.split("•", "·")?.map { it.trim() }.orEmpty()
+        .filter { p -> p.isNotBlank() && !p.startsWith("@") && !p.equals(a, true) }.distinct()
+    return (listOfNotNull(a) + parts).joinToString(" • ")
+}
+
+/** When the video came out, on its picture (always: the most useful thing to know about a video). */
+@Composable
+fun ThumbAge(v: Video, modifier: Modifier = Modifier) {
+    if (v.videoId == null || LumenData.isLiveNow(v)) return
+    val own = remember(v.videoId) { LumenData.ageOf(v) }
+    var fetched by remember(v.videoId) { mutableStateOf(if (own == null) LumenData.cachedDate(v.videoId) else null) }
+    if (own == null && fetched == null) androidx.compose.runtime.LaunchedEffect(v.videoId) { kotlinx.coroutines.delay(500); fetched = LumenData.publishedDate(v) }
+    val text = own ?: fetched ?: return
+    Badge(text, modifier = modifier)
+}
 
 @Composable
 fun Badge(text: String, live: Boolean = false, modifier: Modifier = Modifier) {
@@ -268,18 +301,25 @@ fun VideoCard(
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6000000))))
                         Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 56.dp, bottom = 10.dp)) {
                             T(v.title ?: "", if (big) 26.sp else 15.sp, Color.White, FontWeight.SemiBold, maxLines = 2, lineHeight = if (big) 28.sp else 17.sp)
-                            if ((showMeta || big) && cfg.cardChannel) T(listOfNotNull(v.author, LumenData.viewsOf(v)?.split(" • ")?.lastOrNull { it.contains("ago", true) || it.contains("vor ", true) }).joinToString(" • "), 11.sp, Color(0xD9FFFFFF), modifier = Modifier.padding(top = 3.dp))
+                            // The date always (the channel too when there's room for it).
+                            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                ThumbAge(v)
+                                if ((showMeta || big) && cfg.cardChannel) T(v.author ?: "", 11.sp, Color(0xD9FFFFFF), modifier = Modifier.padding(start = 6.dp))
+                            }
                         }
                     }
                     // Views, likes and dislikes right on the thumbnail.
                     ThumbStats(v, Modifier.align(Alignment.TopStart).padding(7.dp))
                     if (LumenData.isLiveNow(v)) Badge("LIVE", live = true, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                    else if (st != CardStyle.OVERLAY && !(st == CardStyle.POSTER && focused)) ThumbAge(v, Modifier.align(Alignment.BottomStart).padding(8.dp))
                     if (cfg.cardDuration) v.durationText()?.let { Badge(it, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) }
                     if (v.isLive && st == CardStyle.LIVE) v.secondTitle?.toString()?.let { s ->
                         Regex("([\\d.,]+[KMB]?)\\s*watching", RegexOption.IGNORE_CASE).find(s)?.groupValues?.get(1)?.let { Badge("● $it watching", modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) }
                     }
-                    if (cfg.cardProgress && v.percentWatched > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x55FFFFFF))) {
-                        Box(Modifier.fillMaxWidth((v.percentWatched / 100f).coerceIn(0f, 1f)).height(3.dp).background(t.accent))
+                    // How far you got (YouTube's mark or what this TV saved), updated after watching.
+                    val watched = remember(v.videoId, LumenHistory.tick.intValue, LumenData.progressTick.intValue) { LumenData.progress(v) }
+                    if (cfg.cardProgress && watched > 0.5f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x55FFFFFF))) {
+                        Box(Modifier.fillMaxWidth((watched / 100f).coerceIn(0f, 1f)).height(3.dp).background(t.accent))
                     }
                 }
             }
@@ -388,8 +428,10 @@ fun CardRow(
                 val up = upFocus
                 val m = (if (i == 0) Modifier.focusRequester(first) else Modifier)
                     .then(if (up != null) Modifier.focusProperties { this.up = up } else Modifier)
-                if (shorts || v.isShorts) ShortCard(v, if (sAspect >= 0.9f) w * 0.45f else w * 0.55f, onFocus, sAspect, m)
-                else VideoCard(v, w, style, m, aspect = aspect, onFocus = onFocus, showMeta = showMeta)
+                GrowFromLeft(i == 0) {
+                    if (shorts || v.isShorts) ShortCard(v, if (sAspect >= 0.9f) w * 0.45f else w * 0.55f, onFocus, sAspect, m)
+                    else VideoCard(v, w, style, m, aspect = aspect, onFocus = onFocus, showMeta = showMeta)
+                }
             }
             if (endArrow && videos.size > 3) item(key = "arrow") {
                 Box(Modifier.width(56.dp).aspectRatio(0.5f), contentAlignment = Alignment.Center) {
@@ -409,7 +451,8 @@ fun CardRow(
 @Composable
 fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onFocusSelect: Boolean = false, iconTurn: Float = 0f, onClick: () -> Unit) {
     val t = LocalLumen.current
-    Focusable(modifier, onFocus = { if (onFocusSelect) onClick() }, onClick = onClick) { f ->
+    // Picked by landing on it (tabs): that's moving through a menu, so no page grabs focus when it opens.
+    Focusable(modifier, onFocus = { if (onFocusSelect) { FocusGate.byMenu(); onClick() } }, onClick = onClick) { f ->
         Row(
             Modifier.clip(CircleShape)
                 .background(if (selected || f) t.selectedNavBg else t.glass)
@@ -576,6 +619,12 @@ const val SELECT_DELAY = 280L
  * Whether a page that just opened may take focus for itself. Opened by landing on a menu entry, focus stays in the menu
  * (you're still choosing); opened with OK, the page takes it.
  */
+/** The last thing you pressed OK on (focus returns there when Klio comes back to the front). */
+object LastOpened {
+    var req: androidx.compose.ui.focus.FocusRequester? = null
+    fun restore() { req?.let { r -> runCatching { r.requestFocus() } } }
+}
+
 object FocusGate {
     private var byUser = true
     /** The quick settings are open: nothing behind them takes focus. */
@@ -678,4 +727,34 @@ object Space {
     val page = 48.dp
     val rowGap = 26.dp
     val title = 10.dp
+}
+
+/**
+ * A menu that goes round: past its last entry (▶ in a bar, ▼ in a list) you're on its first, and before its first you're
+ * on its last — whatever the entries are (tabs, icons, the profile picture). It never leaves the menu sideways (along
+ * its own direction); the other directions work as before.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun Modifier.loopFocus(vertical: Boolean): Modifier {
+    val fm = LocalFocusManager.current
+    return this.onKeyEvent { e ->
+        val k = e.nativeKeyEvent
+        if (k.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
+        val dir = when (k.keyCode) {
+            if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT -> if (vertical) FocusDirection.Down else FocusDirection.Right
+            if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT -> if (vertical) FocusDirection.Up else FocusDirection.Left
+            else -> return@onKeyEvent false
+        }
+        val back = when (dir) { FocusDirection.Down -> FocusDirection.Up; FocusDirection.Up -> FocusDirection.Down; FocusDirection.Right -> FocusDirection.Left; else -> FocusDirection.Right }
+        // The menu can't be left along its own direction (see below), so a failed move means "at the end":
+        // walk to the other end.
+        if (!fm.moveFocus(dir)) for (i in 0 until 40) { if (!fm.moveFocus(back)) break }
+        true
+    }.focusProperties {
+        exit = { d ->
+            val along = if (vertical) d == FocusDirection.Up || d == FocusDirection.Down else d == FocusDirection.Left || d == FocusDirection.Right
+            if (along) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default
+        }
+    }.focusGroup()
 }

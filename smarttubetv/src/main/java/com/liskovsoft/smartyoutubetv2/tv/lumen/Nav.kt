@@ -18,7 +18,7 @@ val NAV_ENTRIES = listOf(
 @Composable
 fun navEntries(exclude: Set<NavKind> = emptySet()): List<NavEntry> {
     val cfg = LocalConfig.current
-    return NAV_ENTRIES.filter { it.kind !in exclude && cfg.navOn(it.kind) }
+    return NAV_ENTRIES.filter { it.kind !in exclude && cfg.navOn(it.kind) }.sortedBy { cfg.navIndex(it.kind) }
 }
 
 /** Whether [page] belongs to the entry [kind] (a category opened from Explore is still Explore; a channel is Home's). */

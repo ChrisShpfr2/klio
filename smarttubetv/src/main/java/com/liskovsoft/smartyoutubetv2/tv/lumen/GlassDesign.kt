@@ -243,7 +243,7 @@ private fun GlassSidebar(modifier: Modifier, current: FocusRequester) {
     val items = navEntries(setOf(NavKind.SEARCH))
     val currentPage = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
     // No box around it: the sidebar sits right on the picture, as in the screenshot.
-    Column(modifier.padding(horizontal = 4.dp, vertical = 6.dp).menuEnter(current, nav = true, side = true)) {
+    Column(modifier.padding(horizontal = 4.dp, vertical = 6.dp).loopFocus(true).menuEnter(current, nav = true, side = true)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Focusable(onClick = { s.glassTop = false; s.go(Page.SEARCH) }) { f ->
                 Box(Modifier.size(40.dp).clip(CircleShape).background(if (f) t.selectedNavBg else Color.Transparent), contentAlignment = Alignment.Center) {
@@ -304,7 +304,7 @@ private fun GlassTopBar(current: FocusRequester, onUp: () -> Unit) {
     val cfg = LocalConfig.current
     Row(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to t.background.copy(alpha = 0.98f), 0.72f to t.background.copy(alpha = 0.92f), 1f to Color.Transparent))
-            .padding(start = 48.dp, end = 48.dp, top = 22.dp, bottom = 34.dp)
+            .padding(start = 48.dp, end = 48.dp, top = 22.dp, bottom = 34.dp).loopFocus(false)
             .onPreviewKeyEvent { k ->
                 if (k.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && k.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN) { onUp(); true } else false
             },
@@ -313,6 +313,7 @@ private fun GlassTopBar(current: FocusRequester, onUp: () -> Unit) {
         LumenLogo(26.dp)
         Spacer(Modifier.weight(1f))
         val tabs = listOf(Page.HOME to "Home", Page.SHORTS to "Shorts", Page.SUBSCRIPTIONS to "Subscriptions", Page.YOU to "You")
+            .sortedBy { (p, _) -> cfg.navIndex(NavKind.values().first { it.page == p }) }
         val on = tabs.firstOrNull { it.first == s.page }?.first ?: Page.HOME
         Row(
             Modifier.clip(CircleShape).background(Color(0x40FFFFFF)).border(1.dp, t.glassBorder, CircleShape).padding(5.dp).menuEnter(current, nav = true),
@@ -380,7 +381,7 @@ private fun GlassHome(listState: androidx.compose.foundation.lazy.LazyListState,
     val home = s.feed("home") { LumenData.home() }
     val history = s.feed("history") { LumenData.history() }
     val homeRows by home.rows
-    val continueRow = history.rows.value.firstOrNull()?.videos?.filter { it.percentWatched in 1f..94f }?.take(20).orEmpty()
+    val continueRow = continueVideos(history.rows.value).take(20)
     // Continue watching from YouTube's history; when that's paused or empty, what you played in Lumen.
     val localRecent = remember(LumenHistory.tick.intValue) { LumenHistory.all(ctx).take(20) }
     val cont = if (cfg.rowOn(HomeRowKind.CONTINUE)) continueRow.ifEmpty { history.rows.value.firstOrNull()?.videos?.take(20).orEmpty() }.ifEmpty { localRecent } else emptyList()
@@ -489,7 +490,7 @@ fun HomeRowView(
         }
         HomeRowKind.CONTINUE -> {
             val ctx = LocalContext.current
-            val yt = s.feed("history") { LumenData.history() }.rows.value.firstOrNull()?.videos?.filter { it.percentWatched in 1f..94f }.orEmpty()
+            val yt = continueVideos(s.feed("history") { LumenData.history() }.rows.value)
             val v = yt.ifEmpty { remember(LumenHistory.tick.intValue) { LumenHistory.all(ctx).take(20) } }
             if (v.isNotEmpty()) CardRow(if (yt.isNotEmpty()) "Continue watching" else "Recently watched", v, 300.dp, style, startPad = startPad, aspect = aspect, upFocus = up, initialFocus = initialFocus, onFocus = { s.focused = it })
         }
@@ -507,6 +508,18 @@ fun HomeRowView(
             }
         }
     }
+}
+
+/**
+ * Continue watching: what you started and haven't finished — from YouTube's history and from this TV (Klio's history
+ * with the position the player saved), newest first, nothing twice.
+ */
+@Composable
+fun continueVideos(ytHistory: List<Row>): List<Video> {
+    val ctx = LocalContext.current
+    val local = remember(LumenHistory.tick.intValue) { LumenHistory.all(ctx).take(60) }
+    return (local + ytHistory.firstOrNull()?.videos.orEmpty()).distinctBy { it.videoId ?: it.title }
+        .filter { !it.isLive && LumenData.progress(it) in 2f..94f }
 }
 
 /** Lumen's For You rows (empty while loading, or with Settings → Home → For You on YouTube's only). */

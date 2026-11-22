@@ -90,7 +90,7 @@ private fun StudioRail(current: FocusRequester) {
     val items = navEntries()
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind ?: NavKind.HOME
     Column(
-        Modifier.width(76.dp).fillMaxHeight().background(Color(0x59000000)).padding(vertical = 22.dp).menuEnter(current, nav = true, side = true),
+        Modifier.width(76.dp).fillMaxHeight().background(Color(0x59000000)).padding(vertical = 22.dp).loopFocus(true).menuEnter(current, nav = true, side = true),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         LumenLogo(30.dp, showName = false)
@@ -124,7 +124,7 @@ fun sectionVideos(kind: HomeRowKind): Pair<String, List<Video>> {
     return when (kind) {
         HomeRowKind.FOR_YOU -> "For You" to forYouVideos()
         HomeRowKind.BECAUSE -> (lumenRows().firstOrNull { it.key.startsWith("lumen:because") }?.title ?: "Because you watched…") to lumenRows().filter { it.key.startsWith("lumen:because") }.flatMap { it.videos }
-        HomeRowKind.CONTINUE -> "Continue watching" to s.feed("history") { LumenData.history() }.rows.value.firstOrNull()?.videos?.filter { it.percentWatched in 1f..94f }.orEmpty()
+        HomeRowKind.CONTINUE -> "Continue watching" to continueVideos(s.feed("history") { LumenData.history() }.rows.value)
         HomeRowKind.SHORTS -> "Shorts" to s.feed("shorts") { LumenData.shorts() }.rows.value.flatMap { it.videos }
         HomeRowKind.LIVE -> "Live from your subscriptions" to LumenData.liveNow(s.feed("subs") { LumenData.subscriptions() }.rows.value)
         HomeRowKind.SUBSCRIPTIONS -> "New from your subscriptions" to s.feed("subs") { LumenData.subscriptions() }.rows.value.flatMap { it.videos }.filter { !it.isLive }
@@ -183,7 +183,7 @@ private fun StudioHome() {
         Column(Modifier.width(250.dp).fillMaxHeight().padding(start = 24.dp, top = 30.dp, end = 12.dp)) {
             T(greeting(ctx).replace("\n", " "), 20.sp, t.text, FontWeight.SemiBold, maxLines = 2)
             Spacer(Modifier.height(18.dp))
-            LazyColumn(Modifier.menuEnter(current), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
+            LazyColumn(Modifier.loopFocus(true).menuEnter(current), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
                 items(kinds) { k ->
                     val sel = k == kind
                     Focusable(if (sel) Modifier.focusRequester(current) else Modifier, selectOnFocus = !sel, onClick = { kind = k }) { f ->

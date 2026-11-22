@@ -192,3 +192,26 @@ the video you're on fills the screen, Home is one shelf at the bottom, ▲ ▼ c
 Right in a sidebar always reaches the page (its start when nothing is beside the entry). Back in the menu on another
 page goes Home with focus where Home starts. Refresh turns its arrow while loading, then says "Updated". Cinematic's
 hero picks at random from the whole feed (new picks on Refresh), ◀ ▶ on Play now browse them.
+
+## Navigation and search (1.14)
+
+- Every menu goes round (`loopFocus`): past the last entry of a top bar, sidebar or tab row you're on the first, and
+  back. The menu can't be left along its own direction (`focusProperties.exit` = Cancel), so a failed move means
+  "at the end".
+- Settings → Navigation: the order of the sidebar / top bar (OK, then ▲ ▼), and show or hide each entry.
+- Search: the field opens the keyboard only on OK; recent searches always show under it; while typing, suggestions
+  show and results load; closing the keyboard puts focus on the first result (the suggestions are one step up).
+- The first card of a row or grid grows from its left edge (`GrowFromLeft`), never over the sidebar.
+- Picking a design in Settings keeps focus on its card (`DesignFocus`).
+- After the player is minimized (picture in picture) focus returns to what you opened (`LastOpened`); quick settings
+  get "Back to video"; the BTC window moves below the mini player.
+
+## Dates and progress
+
+- Every card shows when the video came out (`ThumbAge`; from the feed, else the video's page). The line under a card
+  shows the channel once, so the date isn't cut off.
+- Progress bars, Continue watching, "hide watched" and the playlist's "where I left off" use `LumenData.progress`:
+  the furthest of the feed's mark, the position the player saved on this TV, and YouTube's watch history (what you
+  watched on YouTube on other devices). Playing a video starts at YouTube's position when it's further along.
+- A playlist's "stop at the end" is for that playlist only (the player's own setting comes back in Klio), and Play
+  takes the whole playlist, not only the loaded part.

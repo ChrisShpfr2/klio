@@ -134,6 +134,8 @@ class LumenConfig(private val c: Context) {
     var homeRows by str("home_rows", HomeRowKind.values().joinToString(",") { it.name })
     var hiddenRows by str("hidden_rows", "GAMING,NEWS,SPORTS,HISTORY,PLAYLISTS")
     var hiddenNav by str("hidden_nav", "")
+    /** The order of the sidebar / top bar entries ("" = each design's own). */
+    var navOrder by str("nav_order", "")
 
     // Home layout (more)
     var heroOn by bool("hero_on", true)
@@ -239,7 +241,7 @@ class LumenConfig(private val c: Context) {
         val words = blockedWords.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         val min = minLength.seconds
         val out = if (!hideWatched && !hideShorts && !hideLiveInFeeds && !hideUpcoming && min == 0 && words.isEmpty()) list else list.filter { v ->
-            !(hideWatched && v.percentWatched >= 90f) && !(hideShorts && v.isShorts) && !(hideLiveInFeeds && v.isLive) &&
+            !(hideWatched && LumenData.progress(v) >= 90f) && !(hideShorts && v.isShorts) && !(hideLiveInFeeds && v.isLive) &&
                 !(hideUpcoming && v.isUpcoming) && !(min > 0 && !v.isLive && seconds(v.badge) in 1 until min) &&
                 (words.isEmpty() || words.none { w -> (v.title ?: "").lowercase().contains(w) || (v.author ?: "").lowercase().contains(w) })
         }
@@ -252,6 +254,12 @@ class LumenConfig(private val c: Context) {
         if (parts.isEmpty() || parts.size > 3) return 0
         return parts.fold(0) { a, n -> a * 60 + n }
     }
+    /** The menu entries in your order (new ones in their natural place at the end). */
+    fun navInOrder(): List<NavKind> {
+        val order = navOrder.split(',').mapNotNull { n -> NavKind.values().firstOrNull { it.name == n } }
+        return order + NavKind.values().filter { it !in order }
+    }
+    fun navIndex(n: NavKind) = navInOrder().indexOf(n)
     fun navOn(n: NavKind) = n == NavKind.HOME || n == NavKind.SETTINGS || n.name !in hiddenNav.split(',')
 
     /** Saves everything (called after each change). */
@@ -265,7 +273,7 @@ class LumenConfig(private val c: Context) {
             putBoolean("card_duration", cardDuration); putBoolean("card_progress", cardProgress); putBoolean("card_channel", cardChannel)
             putBoolean("shorts_square", shortsSquare); putBoolean("greeting", greeting); putString("name", name)
             putBoolean("hero_follows", heroFollowsFocus); putString("hero_speed", heroSpeed.name); putString("start_page", startPage.name)
-            putString("home_rows", homeRows); putString("hidden_rows", hiddenRows); putString("hidden_nav", hiddenNav)
+            putString("home_rows", homeRows); putString("hidden_rows", hiddenRows); putString("hidden_nav", hiddenNav); putString("nav_order", navOrder)
             putBoolean("side_peek", sidePeek); putFloat("up_next", upNextCount); putBoolean("live_dictation", liveDictation)
             putString("dictation_lang", dictationLanguage); putBoolean("suggestions", suggestions)
             putBoolean("hero_on", heroOn); putString("hero_size", heroSize.name); putString("hero_source", heroSource.name)

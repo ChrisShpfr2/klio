@@ -78,7 +78,7 @@ class LumenQuickService : AccessibilityService() {
     private val autoClose = Runnable { close() }
 
     private val open = mutableStateOf(false)
-    private val inPlayer = mutableStateOf(false)
+    private val underBar = mutableStateOf(false)
     private val tick = mutableIntStateOf(0)
     private val message = mutableStateOf<String?>(null)
 
@@ -137,8 +137,11 @@ class LumenQuickService : AccessibilityService() {
         // this, opening the panel once during a video made ≡ stop working until the app changed screens.
         if (pkg == packageName && e.className?.toString()?.endsWith("Activity") != true) return
         foreground = pkg
-        // Klio's player has no top bar: the BTC window goes all the way into the corner there.
-        inPlayer.value = pkg == packageName && e.className?.toString()?.endsWith("PlaybackActivity") == true
+        // The BTC window steps below the top bar only on Klio's own screens (their buttons are at the top right);
+        // in Klio's player and in every other app it sits in the very corner.
+        // (The keyboard is its own window: it doesn't count as leaving Klio.)
+        if (!pkg.contains("ime", true) && !pkg.contains("inputmethod", true) && !pkg.contains("keyboard", true))
+            underBar.value = pkg == packageName && e.className?.toString()?.endsWith("PlaybackActivity") != true
         log("front: $pkg / ${e.className}")
     }
 
@@ -419,10 +422,15 @@ class LumenQuickService : AccessibilityService() {
         val o = OverlayOwner().also { it.start(); tickerOwner = it }
         val cv = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
-            // Under the apps' top bars (their buttons stay visible), in the very corner in Klio's player; it steps
-            // aside while the quick settings are open.
+            // Under Klio's top bar (its buttons stay visible), in the very corner everywhere else; it steps aside
+            // while the quick settings are open.
             setContent { TvCanvas {
-                val top by androidx.compose.animation.core.animateDpAsState(if (inPlayer.value) 20.dp else 92.dp, label = "tickerTop")
+                // Below the minimized video when there is one (it sits in the same corner).
+                val pip = androidx.compose.runtime.remember { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    while (true) { pip.value = runCatching { com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter.instance(this@LumenQuickService).isInPipMode }.getOrDefault(false); kotlinx.coroutines.delay(1000) }
+                }
+                val top by androidx.compose.animation.core.animateDpAsState(if (pip.value) 205.dp else if (underBar.value) 92.dp else 20.dp, label = "tickerTop")
                 if (!open.value) Box(Modifier.padding(top = top, end = 24.dp)) { BtcTickerCard() }
             } }
         }

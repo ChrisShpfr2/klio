@@ -88,7 +88,7 @@ fun GalleryTop(current: FocusRequester) {
     val cfg = LocalConfig.current
     val items = navEntries().sortedBy { it.kind in GALLERY_ICON_ONLY }
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind ?: NavKind.HOME
-    Row(Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = 20.dp, bottom = 8.dp).loopFocus(false), verticalAlignment = Alignment.CenterVertically) {
         KlioMark(24.dp)
         Spacer(Modifier.width(28.dp))
         Row(Modifier.menuEnter(current, nav = true), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +199,7 @@ fun GalleryHome(
         }
         item(span = full, key = "tabs", contentType = "tabs") {
             Column {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().loopFocus(false), verticalAlignment = Alignment.CenterVertically) {
                     LazyRow(Modifier.weight(1f).menuEnter(current), contentPadding = PaddingValues(end = 16.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         item(key = "all") { Pill("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != null) { catName = null } }
                         items(shownKinds, key = { it.name }) { k -> Pill(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier, onFocusSelect = cat != k) { catName = k.name } }
@@ -218,8 +218,10 @@ fun GalleryHome(
                 val v = videos[i]
                 // Up from the first row goes to the categories, wherever along the row you are.
                 val m = (if (i == 0) Modifier.focusRequester(firstTile) else Modifier).then(if (i < cols) Modifier.focusProperties { up = current } else Modifier)
-                if (shorts || v.isShorts) ShortCard(v, 180.dp, onFocus = { s.focused = it }, modifier = m)
-                else VideoCard(v, 270.dp, style, m, onFocus = { s.focused = it }, showMeta = true)
+                GrowFromLeft(i % cols == 0) {
+                    if (shorts || v.isShorts) ShortCard(v, 180.dp, onFocus = { s.focused = it }, modifier = m)
+                    else VideoCard(v, 270.dp, style, m, onFocus = { s.focused = it }, showMeta = true)
+                }
             }
         }
     }

@@ -263,17 +263,27 @@ fun SearchPage() {
     var partial by remember { mutableStateOf("") }
     var hint by remember { mutableStateOf<String?>(null) }
     val field = remember { FocusRequester() }
-    LaunchedEffect(text) { delay(250); suggestions = if (text != submitted && LumenConfig(ctx).suggestions) LumenData.suggestions(text) else emptyList() }
-    LaunchedEffect(Unit) { delay(300); if (FocusGate.auto) runCatching { field.requestFocus() } }
+    // The field is a button until OK is pressed on it: only then the keyboard opens (moving past it never does).
+    val fieldBtn = remember { FocusRequester() }
+    var editing by remember { mutableStateOf(false) }
+    // While typing: suggestions, and the results already load behind the keyboard (no need to type it all).
+    LaunchedEffect(text) {
+        delay(250)
+        suggestions = if (text.isNotBlank() && LumenConfig(ctx).suggestions) LumenData.suggestions(text) else emptyList()
+        delay(450)
+        val q = text.trim()
+        if (editing && q.length >= 2 && q != submitted) { submitted = q; s.searchQuery = q }
+    }
+    LaunchedEffect(Unit) { delay(300); if (FocusGate.auto) runCatching { fieldBtn.requestFocus() } }
 
     val recognizer = remember { if (SpeechRecognizer.isRecognitionAvailable(ctx)) SpeechRecognizer.createSpeechRecognizer(ctx) else null }
     DisposableEffect(recognizer) { onDispose { runCatching { recognizer?.destroy() } } }
-    fun submit(q: String) { if (q.isBlank()) return; text = q; submitted = q; s.searchQuery = q; s.refresh("search:$q"); suggestions = emptyList() }
+    fun submit(q: String) { if (q.isBlank()) return; text = q; submitted = q; s.searchQuery = q; s.refresh("search:$q") }
     fun dictate() {
         val r = recognizer
         if (r == null) {
-            hint = "Hold the voice button on your remote and speak — your words are typed into the search field."
-            runCatching { field.requestFocus() }
+            hint = "Press OK on the search field, then hold the voice button on your remote and speak."
+            runCatching { fieldBtn.requestFocus() }
             return
         }
         r.setRecognitionListener(object : RecognitionListener {
@@ -300,7 +310,9 @@ fun SearchPage() {
 
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // The remote's mic / search key: straight into the field, keyboard up.
-    LaunchedEffect(s.searchFocusTick) { if (s.searchFocusTick > 0) { delay(250); runCatching { field.requestFocus() }; kb?.show() } }
+    LaunchedEffect(s.searchFocusTick) { if (s.searchFocusTick > 0) { delay(250); editing = true } }
+    // Typing: the text field takes focus and the keyboard opens.
+    LaunchedEffect(editing) { if (editing) { delay(60); runCatching { field.requestFocus() }; kb?.show() } }
     val cfg = LocalConfig.current
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -308,59 +320,73 @@ fun SearchPage() {
     val firstResult = remember { FocusRequester() }
     val searchButton = remember { FocusRequester() }
     var wantResults by remember { mutableStateOf(false) }
+    /** Done typing: focus goes to the field button first (never lost to the menu), then to the first result. */
+    fun stopEditing(toResults: Boolean) {
+        runCatching { fieldBtn.requestFocus() }
+        editing = false
+        if (toResults) wantResults = true
+    }
     fun go() {
         val q = text.trim(); if (q.isEmpty()) return
         submit(q); cfg.rememberSearch(q); kb?.hide()
-        wantResults = true
-        // Off the field, so the keyboard closes; the results take focus when they arrive.
-        runCatching { searchButton.requestFocus() }
+        stopEditing(true)
     }
-    // Back on the TV's keyboard closes it — and leaves the field too (new words search).
+    // The keyboard closed (Back on it, or its own button): the search so far stays, focus goes to its first result.
     var fieldHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         var was = Ime.visible
         snapshotFlow { Ime.visible }.collect { v ->
-            if (was && !v && fieldHasFocus) {
-                if (text.isNotBlank() && text.trim() != submitted) go()
-                else if (submitted.isNotBlank()) { wantResults = true; runCatching { searchButton.requestFocus() } }
-                else runCatching { searchButton.requestFocus() }
+            if (was && !v && editing) {
+                val q = text.trim()
+                if (q.isNotBlank()) { if (q != submitted) submit(q); cfg.rememberSearch(q) }
+                stopEditing(q.isNotBlank())
             }
             was = v
         }
     }
+    fun pick(q: String) { text = q; submit(q); cfg.rememberSearch(q); kb?.hide(); stopEditing(true) }
     var filter by remember { mutableStateOf(SearchFilter.ALL) }
     Column(Modifier.fillMaxSize()) {
         PageTitle("Search")
-        Row(Modifier.padding(horizontal = Space.page), verticalAlignment = Alignment.CenterVertically) {
+        // Room for the BTC price window at the top right when it's on.
+        Row(Modifier.padding(start = Space.page, end = if (BtcTicker.on) 250.dp else Space.page), verticalAlignment = Alignment.CenterVertically) {
             var fieldFocused by remember { mutableStateOf(false) }
             Box(
                 Modifier.weight(1f).height(56.dp).clip(CircleShape).background(Color(0x33FFFFFF))
-                    .border(2.dp, if (fieldFocused) t.focusBrush else SolidColor(t.glassBorder), CircleShape).padding(horizontal = 24.dp),
+                    .border(2.dp, if (fieldFocused || editing) t.focusBrush else SolidColor(t.glassBorder), CircleShape),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (text.isEmpty()) T("Search YouTube — or say it", 19.sp, t.textDim)
-                BasicTextField(
-                    text, { text = it }, singleLine = true,
-                    textStyle = TextStyle(color = t.text, fontSize = 19.sp),
-                    cursorBrush = SolidColor(t.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    // Fire TV's keyboard has no Search key, only Next (and others have Done / Go): all of them search.
-                    keyboardActions = KeyboardActions(onSearch = { go() }, onNext = { go() }, onDone = { go() }, onGo = { go() }, onSend = { go() }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { f ->
-                        // Leaving the field with new words searches too.
-                        if (fieldFocused && !f.isFocused && text.isNotBlank() && text.trim() != submitted) go()
-                        fieldFocused = f.isFocused
-                        fieldHasFocus = f.isFocused
-                    }.onPreviewKeyEvent { k ->
-                        val e = k.nativeKeyEvent
-                        // Up / Down leave the field (the text field would keep them for its cursor).
-                        if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
-                            if (e.action == android.view.KeyEvent.ACTION_DOWN) fm.moveFocus(if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) androidx.compose.ui.focus.FocusDirection.Down else androidx.compose.ui.focus.FocusDirection.Up)
-                            return@onPreviewKeyEvent true
-                        }
-                        if ((e.keyCode == android.view.KeyEvent.KEYCODE_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_SEARCH) && e.action == android.view.KeyEvent.ACTION_UP) { go(); true } else false
-                    },
-                )
+                if (editing) Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.CenterStart) {
+                    if (text.isEmpty()) T("Type to search — or say it", 19.sp, t.textDim)
+                    BasicTextField(
+                        text, { text = it }, singleLine = true,
+                        textStyle = TextStyle(color = t.text, fontSize = 19.sp),
+                        cursorBrush = SolidColor(t.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        // Fire TV's keyboard has no Search key, only Next (and others have Done / Go): all of them search.
+                        keyboardActions = KeyboardActions(onSearch = { go() }, onNext = { go() }, onDone = { go() }, onGo = { go() }, onSend = { go() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { f ->
+                            // Focus left the text field some other way: back to the button look (not on the first
+                            // report, which comes before the field has taken focus at all).
+                            if (!f.isFocused && fieldHasFocus && editing && !Ime.visible) editing = false
+                            fieldHasFocus = f.isFocused
+                        }.onPreviewKeyEvent { k ->
+                            val e = k.nativeKeyEvent
+                            if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                                if (e.action == android.view.KeyEvent.ACTION_DOWN) { kb?.hide(); stopEditing(text.isNotBlank()) }
+                                return@onPreviewKeyEvent true
+                            }
+                            if ((e.keyCode == android.view.KeyEvent.KEYCODE_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_SEARCH) && e.action == android.view.KeyEvent.ACTION_UP) { go(); true } else false
+                        },
+                    )
+                } else Focusable(Modifier.fillMaxSize().focusRequester(fieldBtn), onFocus = null, onClick = { editing = true }) { f ->
+                    LaunchedEffect(f) { fieldFocused = f }
+                    Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(LumenIcons.Search, 20.dp, if (f) t.text else t.textDim); Spacer(Modifier.width(12.dp))
+                        T(text.ifEmpty { "Search YouTube" }, 19.sp, if (text.isEmpty()) t.textDim else t.text, modifier = Modifier.weight(1f))
+                        if (f) T("OK to type", 13.sp, t.textDim)
+                    }
+                }
             }
             Spacer(Modifier.width(14.dp))
             MicButton(listening) { dictate() }
@@ -369,11 +395,15 @@ fun SearchPage() {
         }
         if (listening) T("Listening…  $partial", 18.sp, t.accent, FontWeight.Medium, modifier = Modifier.padding(start = Space.page + 24.dp, top = 10.dp))
         hint?.let { T(it, 15.sp, t.textDim, maxLines = 2, modifier = Modifier.padding(start = Space.page + 24.dp, top = 10.dp)) }
-        // Suggestions while typing; recent searches before the first one.
+        // Suggestions for what's typed so far (still there after the keyboard closes), and always your recent searches.
         val recent = cfg.recentSearches.split('\n').filter { it.isNotBlank() }
-        val chips = if (suggestions.isNotEmpty()) suggestions else if (submitted.isBlank()) recent else emptyList()
-        if (chips.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = Space.page, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(chips) { q -> Pill(q, false, icon = if (suggestions.isEmpty()) LumenIcons.History else LumenIcons.Search) { submit(q); cfg.rememberSearch(q); kb?.hide() } }
+        val sugg = if (text.isNotBlank()) suggestions.filter { !it.equals(submitted, true) || it != text } else emptyList()
+        Spacer(Modifier.height(10.dp))
+        if (sugg.isNotEmpty()) LazyRow(Modifier.loopFocus(false), contentPadding = PaddingValues(horizontal = Space.page, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(sugg) { q -> Pill(q, q.equals(submitted, true), icon = LumenIcons.Search) { pick(q) } }
+        }
+        if (recent.isNotEmpty()) LazyRow(Modifier.loopFocus(false), contentPadding = PaddingValues(horizontal = Space.page, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(recent) { q -> Pill(q, false, icon = LumenIcons.History) { pick(q) } }
         }
         if (submitted.isNotBlank()) {
             // YouTube's own search filters.
@@ -416,12 +446,14 @@ fun SearchResults(q: String, filter: SearchFilter, first: FocusRequester? = null
     val all = f.rows.value.flatMap { it.videos }.distinctBy { it.videoId ?: it.playlistId ?: it.channelId ?: it.title }
     val channels = all.filter { it.isChannel }
     val videos = all.filter { !it.isChannel }.filter { v ->
-        !cfg.searchHideWatched || (v.videoId !in watched && v.percentWatched < 30f)
+        !cfg.searchHideWatched || (v.videoId !in watched && LumenData.progress(v) < 30f)
     }.let { cfg.keep(it, cap = false) }
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     // The first result takes focus once it's there (after a search).
     if (takeFocus && first != null && (videos.isNotEmpty() || channels.isNotEmpty())) LaunchedEffect(q, filter, videos.size > 0) {
-        kotlinx.coroutines.delay(120); runCatching { grid.scrollToItem(0); first.requestFocus() }; onFocused()
+        // The grid may not be laid out yet: try again for a moment.
+        for (i in 0 until 12) { kotlinx.coroutines.delay(100); if (runCatching { grid.scrollToItem(0); first.requestFocus() }.isSuccess) break }
+        onFocused()
     }
     LazyVerticalGrid(
         GridCells.Fixed(4), state = grid, modifier = Modifier.upWithinList(grid),
@@ -500,7 +532,7 @@ fun HistoryPage(style: CardStyle) {
             if (local.isNotEmpty()) Pill("Clear Klio history", false) { LumenHistory.clear(ctx) }
         }
         val current = remember { FocusRequester() }
-        Row(Modifier.padding(start = Space.page, bottom = 12.dp).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(start = Space.page, bottom = 12.dp).loopFocus(false).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("Everything", "Watched in Klio", "YouTube history").forEachIndexed { i, label ->
                 Pill(label, tab == i, if (tab == i) Modifier.focusRequester(current) else Modifier, onFocusSelect = tab != i) { tab = i }
             }

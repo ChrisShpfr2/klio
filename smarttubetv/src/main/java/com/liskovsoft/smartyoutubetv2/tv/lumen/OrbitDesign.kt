@@ -97,7 +97,7 @@ private fun OrbitTabs(current: FocusRequester) {
     // Labelled tabs first, then the icon ones (history, you, search, settings).
     val items = navEntries().sortedBy { it.kind in ORBIT_ICON_ONLY }
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind ?: NavKind.HOME
-    Row(Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = 22.dp, bottom = 10.dp).loopFocus(false), verticalAlignment = Alignment.CenterVertically) {
         LumenLogo(26.dp, showName = false)
         Spacer(Modifier.weight(1f))
         Row(

@@ -162,7 +162,7 @@ private fun SpotlightHome() {
         ) {
             itemsIndexed(videos, key = { i, v -> (v.videoId ?: v.playlistId ?: "") + i }) { i, v ->
                 if (i >= videos.size - 6) LaunchedEffect(videos.size) { loadMore(s, shelf) }
-                VideoCard(v, 260.dp, CardStyle.OVERLAY, if (i == 0) Modifier.focusRequester(first) else Modifier, onFocus = { s.focused = it; at = i })
+                GrowFromLeft(i == 0) { VideoCard(v, 260.dp, CardStyle.OVERLAY, if (i == 0) Modifier.focusRequester(first) else Modifier, onFocus = { s.focused = it; at = i }) }
             }
         }
     }

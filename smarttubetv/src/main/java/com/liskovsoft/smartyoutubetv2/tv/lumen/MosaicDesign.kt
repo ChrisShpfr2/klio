@@ -106,7 +106,7 @@ private fun MosaicHome() {
 
     Row(Modifier.fillMaxSize().padding(start = 44.dp, top = 8.dp)) {
         // The categories, down the left.
-        LazyColumn(Modifier.width(190.dp).fillMaxHeight().menuEnter(current), verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
+        LazyColumn(Modifier.width(190.dp).fillMaxHeight().loopFocus(true).menuEnter(current), verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
             item { T("BROWSE", 12.sp, t.textDim, FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, bottom = 10.dp)) }
             item(key = "all") { CategoryEntry("All", cat == null, if (cat == null) Modifier.focusRequester(current) else Modifier) { catName = null } }
             items(shownKinds, key = { it.name }) { k -> CategoryEntry(k.tabLabel(), cat == k, if (cat == k) Modifier.focusRequester(current) else Modifier) { catName = k.name } }
@@ -132,7 +132,10 @@ private fun MosaicHome() {
                         val big = wide(i)
                         val cw = if (big) w * 2 + gap else w
                         val m = (if (i == 0) Modifier.focusRequester(firstTile) else Modifier).then(if (i < 3) Modifier.focusProperties { up = filters } else Modifier)
-                        VideoCard(videos[i], cw, CardStyle.OVERLAY, m, aspect = cw / h, big = big, onFocus = { s.focused = it }, showMeta = true)
+                        // The tiles in the first column grow to the right (never over the categories).
+                        GrowFromLeft(i % 10 == 0 || i % 10 == 3 || i % 10 == 7) {
+                            VideoCard(videos[i], cw, CardStyle.OVERLAY, m, aspect = cw / h, big = big, onFocus = { s.focused = it }, showMeta = true)
+                        }
                     }
                 }
             }

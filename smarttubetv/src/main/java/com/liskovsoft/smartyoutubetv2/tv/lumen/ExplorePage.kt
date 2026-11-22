@@ -62,7 +62,7 @@ fun ExplorePage(style: CardStyle, gallery: Boolean = false) {
         PageTitle("Explore", "Trending, categories and mixes")
         val current = remember { androidx.compose.ui.focus.FocusRequester() }
         LazyRow(
-            Modifier.menuEnter(current), contentPadding = PaddingValues(horizontal = Space.page),
+            Modifier.loopFocus(false).menuEnter(current), contentPadding = PaddingValues(horizontal = Space.page),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { Pill(if (gallery) "All" else "Discover", chip == null, if (chip == null) Modifier.focusRequester(current) else Modifier, icon = LumenIcons.Sparkle, onFocusSelect = chip != null) { chip = null } }

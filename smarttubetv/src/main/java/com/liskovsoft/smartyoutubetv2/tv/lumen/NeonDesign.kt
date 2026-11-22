@@ -94,9 +94,9 @@ private fun NeonSidebar(modifier: Modifier, current: androidx.compose.ui.focus.F
     val s = LocalState.current
     val cfg = LocalConfig.current
     // Live first, as Neon Live's sidebar.
-    val items = navEntries().sortedBy { if (it.kind == NavKind.LIVE) 0 else if (it.kind == NavKind.HOME) -1 else 1 }
+    val items = navEntries().let { e -> if (LocalConfig.current.navOrder.isBlank()) e.sortedBy { if (it.kind == NavKind.LIVE) 0 else if (it.kind == NavKind.HOME) -1 else 1 } else e }
     val on = items.firstOrNull { navSelected(s.page, it.kind) }?.kind?.page ?: Page.HOME
-    Column(modifier.background(Color(0x66000000)).padding(horizontal = 12.dp, vertical = 22.dp).menuEnter(current, nav = true, side = true)) {
+    Column(modifier.background(Color(0x66000000)).padding(horizontal = 12.dp, vertical = 22.dp).loopFocus(true).menuEnter(current, nav = true, side = true)) {
         Box(Modifier.padding(start = 8.dp, bottom = 18.dp)) { RedLogo(30.dp) }
         items.forEach { n -> SideItem(if (cfg.sidebarLabels) n.kind.label else "", n.icon, n.kind.page == on, compact = true, modifier = if (n.kind.page == on) Modifier.focusRequester(current) else Modifier) { s.go(n.kind.page) } }
         Spacer(Modifier.weight(1f))
