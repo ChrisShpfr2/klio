@@ -256,6 +256,20 @@ class LumenActivity : ComponentActivity() {
         }
     }
 
+    /** The player is in its little window (picture in picture) while you browse. */
+    fun isVideoMinimized() = runCatching { com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter.instance(this).isInPipMode }.getOrDefault(false)
+
+    /** Back to the video, full screen. */
+    fun maximizeVideo() {
+        // Starting the player's screen again takes it out of its little window (SmartTube's own startView skips it
+        // when the player is still its "top" screen, which it is while minimized).
+        val ok = runCatching {
+            startActivity(android.content.Intent(this, com.liskovsoft.smartyoutubetv2.tv.ui.playback.PlaybackActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }.isSuccess
+        if (!ok) runCatching { ViewManager.instance(this).startView(com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView::class.java, true) }
+    }
+
     /** Klio's search, with the field ready (the remote's mic key, or the search key). */
     fun openSearch() {
         if (!::state.isInitialized) return
@@ -358,6 +372,11 @@ class LumenActivity : ComponentActivity() {
         // Something being changed (a setting, a text) finishes first.
         if (event.keyCode == KeyEvent.KEYCODE_BACK && BackStack.active()) {
             if (event.action == KeyEvent.ACTION_UP) BackStack.pop()
+            return true
+        }
+        // Back while the video plays minimized: it goes full screen again.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && isVideoMinimized()) {
+            if (event.action == KeyEvent.ACTION_UP) maximizeVideo()
             return true
         }
         // Back, as YouTube's TV app does it: from a page to the menu; in the menu to Home; on Home's menu, once more

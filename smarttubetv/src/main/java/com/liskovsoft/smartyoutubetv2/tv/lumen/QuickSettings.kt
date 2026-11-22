@@ -266,7 +266,7 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                 if (pip) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickTile("Back to video", "Full screen", LumenIcons.Play, true, Modifier.weight(1f)) {
                         onClose()
-                        runCatching { com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager.instance(ctx).startView(com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView::class.java, true) }
+                        (ctx as? LumenActivity)?.maximizeVideo()
                     }
                     Spacer(Modifier.weight(1f))
                 }
