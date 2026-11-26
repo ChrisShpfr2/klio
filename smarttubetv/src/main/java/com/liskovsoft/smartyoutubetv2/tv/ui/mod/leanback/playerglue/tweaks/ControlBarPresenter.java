@@ -96,6 +96,7 @@ class ControlBarPresenter extends Presenter {
                 throw new IllegalStateException("Couldn't find control_bar");
             }
             mControlBar.setDefaultFocusToMiddle(mDefaultFocusToMiddle);
+            mControlBar.setFirstFocusIndex(mFirstFocusIndex);
             mControlBar.setFocusRecovery(mFocusRecovery);
             mControlBar.setSharedFocusEnabled(mIsSharedFocusEnabled);
             mControlBar.setOnChildFocusedListener(new ControlBar.OnChildFocusedListener() {
@@ -220,6 +221,12 @@ class ControlBarPresenter extends Presenter {
     private static int sChildMarginDefault;
     private static int sControlIconWidth;
     boolean mDefaultFocusToMiddle = true;
+    int mFirstFocusIndex = 0;
+
+    /** Klio: which button the bar starts on. */
+    public void setFirstFocusIndex(int index) {
+        mFirstFocusIndex = index;
+    }
     boolean mFocusRecovery = true;
     boolean mIsSharedFocusEnabled = true;
 

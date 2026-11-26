@@ -96,7 +96,7 @@ private fun MosaicHome() {
     val filters = remember { FocusRequester() }
     val firstTile = remember { FocusRequester() }
     val grid = rememberLazyGridState()
-    LaunchedEffect(catName) { runCatching { grid.scrollToItem(0) } }
+    LaunchedEffect(catName) { if (grid.firstVisibleItemIndex > 0) runCatching { grid.scrollToItem(0) } }
     var focusedOnce by remember { mutableStateOf(false) }
     if (!focusedOnce && videos.isNotEmpty()) LaunchedEffect(Unit) {
         // The grid may not be laid out yet: try again for a moment.

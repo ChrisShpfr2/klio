@@ -124,7 +124,7 @@ private fun ExploreAll(style: CardStyle) {
     val trending = s.feed("hub:TRENDING") { LumenData.hub(Hub.TRENDING) }.rows.value.firstOrNull()?.videos.orEmpty()
     val cats = DISCOVER_ROWS.map { h -> s.feed("hub:" + h.name) { LumenData.hub(h) }.rows.value.firstOrNull()?.videos.orEmpty() to 1 }
     val raw = interleave(listOf(newOnes to 2, trending to 2) + cats).filter { !it.isShorts }
-    val videos = androidx.compose.runtime.remember(raw, cfg.filterKey()) { cfg.keep(raw, cap = false) }
+    val videos = androidx.compose.runtime.remember(raw, cfg.filterKey()) { cfg.keep(raw, cap = false, topics = false) }
     val grid = rememberLazyGridState()
     LazyVerticalGrid(
         GridCells.Fixed(4), state = grid, modifier = Modifier.upWithinList(grid),
@@ -143,7 +143,7 @@ fun HubGallery(h: Hub, style: CardStyle) {
     val cfg = LocalConfig.current
     val key = "hub:" + h.name
     val f = s.feed(key) { LumenData.hub(h) }
-    val videos = cfg.keep(f.rows.value.flatMap { it.videos }.distinctBy { it.videoId ?: it.playlistId ?: it.title }, cap = false)
+    val videos = cfg.keep(f.rows.value.flatMap { it.videos }.distinctBy { it.videoId ?: it.playlistId ?: it.title }, cap = false, topics = false)
     val grid = rememberLazyGridState()
     LazyVerticalGrid(
         GridCells.Fixed(4), state = grid, modifier = Modifier.upWithinList(grid),

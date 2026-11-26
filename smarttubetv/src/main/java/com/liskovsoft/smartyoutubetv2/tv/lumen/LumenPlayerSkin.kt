@@ -27,6 +27,11 @@ object LumenPlayerSkin {
         val d = activity.resources.displayMetrics.density
         val ids = Ids(activity)
         root.viewTreeObserver.addOnGlobalLayoutListener { runCatching { style(root, d, ids) } }
+        // The controls appear (focus comes into the bar from elsewhere): focus on play / pause, between ⟲ and ⟳ —
+        // not on the button pill above the progress line.
+        root.viewTreeObserver.addOnGlobalFocusChangeListener { old, now ->
+            if (ids.row != 0 && inside(now, ids.row) && !inside(old, ids.row) && !inside(now, ids.primary)) root.post { runCatching { focusPlay(root, ids) } }
+        }
     }
 
     private class Ids(private val a: Activity) {
@@ -38,6 +43,18 @@ object LumenPlayerSkin {
         val button = id("button")
         val card = id("controls_card")
         val sidePeek = LumenPrefs.sidePeek(a)
+        /** The progress line in the design's / mood's accent color. */
+        val accent: Int = runCatching {
+            val cfg = LumenConfig(a)
+            val t = cfg.apply(themeFor(LumenPrefs.design(a)))
+            android.graphics.Color.argb((t.accent.alpha * 255).toInt(), (t.accent.red * 255).toInt(), (t.accent.green * 255).toInt(), (t.accent.blue * 255).toInt())
+        }.getOrDefault(0xFFFF3B3B.toInt())
+    }
+
+    private fun inside(v: View?, id: Int): Boolean {
+        var p: View? = v
+        while (p != null) { if (p.id == id) return true; p = p.parent as? View }
+        return false
     }
 
     private fun style(root: View, d: Float, ids: Ids) {
@@ -59,8 +76,16 @@ object LumenPlayerSkin {
         val pv: View? = if (ids.progress != 0) root.findViewById(ids.progress) else null
         pv?.let { v ->
             (v as? SeekBar)?.let { sb ->
-                if (sb.progressColor != WHITE) { sb.setProgressColor(WHITE); sb.setSecondaryProgressColor(0x80FFFFFF.toInt()); sb.invalidate() }
+                if (sb.progressColor != ids.accent) { sb.setProgressColor(ids.accent); sb.setSecondaryProgressColor(0x80FFFFFF.toInt()); sb.invalidate() }
                 sb.setTrackColor(0x38FFFFFF)
+            }
+        }
+        // The secondary buttons float as a glass pill at the top right (YouTube's like / dislike pill).
+        if (ids.secondary != 0) root.findViewById<View>(ids.secondary)?.let { pill ->
+            if (pill.getTag(TAG_KEY) == null) {
+                pill.setTag(TAG_KEY, true)
+                pill.background = glass(26 * d, d)
+                pill.setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt())
             }
         }
         // Buttons: a glass bubble behind the focused one.
@@ -71,6 +96,13 @@ object LumenPlayerSkin {
                 if (b.getTag(TAG_KEY) == null) { b.setTag(TAG_KEY, true); b.background = bubble(d) }
             }
         }
+    }
+
+    private fun focusPlay(root: View, ids: Ids) {
+        val dock = (if (ids.primary != 0) root.findViewById<ViewGroup>(ids.primary) else null) ?: return
+        val buttons = ArrayList<View>()
+        eachButton(dock, ids.button) { buttons += it }
+        (buttons.getOrNull(1) ?: buttons.firstOrNull())?.requestFocus()
     }
 
     private fun eachButton(v: View, id: Int, f: (View) -> Unit) {
@@ -141,4 +173,14 @@ object KlioPlayerDefaults {
         }
         p.edit().putBoolean("player_4k_v2", true).apply()
     }
+}
+
+/** How far the player's ⟲ / ⟳ buttons skip (Settings → Player), 10 seconds by default as on YouTube. */
+enum class SkipStep(override val label: String, val seconds: Int) : Choice { S5("5 seconds", 5), S10("10 seconds", 10), S15("15 seconds", 15), S30("30 seconds", 30), S60("1 minute", 60) }
+
+object PlayerSkip {
+    private fun p(c: android.content.Context) = c.getSharedPreferences("lumen_prefs", android.content.Context.MODE_PRIVATE)
+    fun step(c: android.content.Context): SkipStep = runCatching { SkipStep.valueOf(p(c).getString("skip_step", null)!!) }.getOrDefault(SkipStep.S10)
+    fun set(c: android.content.Context, s: SkipStep) = p(c).edit().putString("skip_step", s.name).apply()
+    @JvmStatic fun ms(c: android.content.Context): Long = step(c).seconds * 1000L
 }

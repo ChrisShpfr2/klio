@@ -72,7 +72,9 @@ class LumenState(private val activity: LumenActivity) {
     var profilesOpen by mutableStateOf(false)
     /** The profile being switched to ("Switching to …" covers the screen meanwhile). */
     var switching by mutableStateOf<String?>(null)
-    var welcome by mutableStateOf(config.welcomeScreen && !LumenActivity.skipWelcome.also { LumenActivity.skipWelcome = false })
+    // "Who's watching?" once a day (the first start), not every time Klio comes back (after a video, after Android
+    // closed it in the background); switching profile later is the profile button.
+    var welcome by mutableStateOf(config.welcomeScreen && !LumenActivity.skipWelcome.also { LumenActivity.skipWelcome = false } && WelcomeDay.due(activity))
 
     fun openChannel(v: Video) {
         if (page != Page.CHANNEL) beforeChannel = page
@@ -128,6 +130,10 @@ class LumenState(private val activity: LumenActivity) {
     /** Loads a feed again now (its old rows stay on screen until the new ones arrive). */
     fun refresh(key: String) { feeds[key]?.let { it.job?.cancel(); it.job = null; start(it) } }
     /** Everything loads again now (another account): the old rows go, so nothing of the last profile stays on screen. */
+    /** Every feed loads again in the background; what's on screen stays until the new rows arrive. */
+    fun softRefresh(keys: Collection<String> = feeds.keys.toList()) { keys.forEach { k -> if (!k.startsWith("search:")) refresh(k) } }
+    fun hasFeed(key: String) = feeds.containsKey(key)
+
     /** The feeds Refresh is reloading (its icon turns until they're in). */
     var refreshKeys by mutableStateOf<List<String>>(emptyList())
     fun isRefreshing() = refreshKeys.any { feeds[it]?.loading?.value == true }
@@ -181,6 +187,8 @@ class LumenActivity : ComponentActivity() {
         ProfileSettings.sync(this)
         KlioPlayerDefaults.apply(this)
         KlioPlayerDefaults.best4k(this)
+        // Quick settings in every app: switched on again if the TV turned the service off.
+        LumenQuickService.keepOn(this)
         BtcTicker.load(this)
         state = LumenState(this)
         current = this
@@ -199,6 +207,21 @@ class LumenActivity : ComponentActivity() {
         com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter.sExternalOpener =
             com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter.ExternalOpener { ctx, id, item -> openChannelFrom(ctx, id, item) }
         handleIntent(intent)
+        startAutoRefresh()
+        // adb-only test hook (DUMP permission): am broadcast -a app.lumentv.tv.PLAYER_TEST --es audio aac|ac3|default
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                    val d = com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c)
+                    when (i.getStringExtra("audio")) {
+                        "aac" -> d.setFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.AUDIO_HQ_MP4A)
+                        "ac3" -> d.setFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.AUDIO_51_AC3)
+                        "default" -> d.setFormat(d.defaultAudioFormat)
+                    }
+                    android.util.Log.w("KlioTest", "audio=${d.getFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.TYPE_AUDIO)} video=${d.getFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.TYPE_VIDEO)} lang=${d.audioLanguage}")
+                }
+            }, android.content.IntentFilter("app.lumentv.tv.PLAYER_TEST"), "android.permission.DUMP", null, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        }
         // Signing in (or switching / signing out) reloads every feed and the account picture.
         if (!listening) runCatching {
             listening = true
@@ -213,6 +236,42 @@ class LumenActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent?) {
         super.onNewIntent(intent)
         handleIntent(intent)
+    }
+
+    @Volatile private var lastKeyAt = 0L
+    private var lastFeedRefresh = System.currentTimeMillis()
+    private var lastLiveRefresh = System.currentTimeMillis()
+
+    /**
+     * The feeds keep themselves fresh: live streams every three minutes (who went live, who ended), everything every
+     * N minutes (Settings → Home) — only while Klio is in front and you haven't pressed a key for a minute, so nothing
+     * moves while you're choosing.
+     */
+    private fun startAutoRefresh() {
+        lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) continue
+                val now = System.currentTimeMillis()
+                if (now - lastKeyAt < 60_000) continue
+                val every = state.config.autoRefresh.min * 60_000L
+                if (every > 0 && now - lastFeedRefresh >= every) {
+                    lastFeedRefresh = now; lastLiveRefresh = now
+                    state.softRefresh(); LumenData.loadYtProgress(force = true)
+                } else if (now - lastLiveRefresh >= 180_000) {
+                    lastLiveRefresh = now
+                    state.softRefresh(listOf("subs", "hub:LIVE").filter { state.hasFeed(it) })
+                }
+            }
+        }
+    }
+
+    /** Back after a while (the TV was on something else): fresh feeds right away. */
+    private fun refreshIfStale() {
+        val every = state.config.autoRefresh.min * 60_000L
+        val now = System.currentTimeMillis()
+        if (every > 0 && now - lastFeedRefresh >= every) { lastFeedRefresh = now; lastLiveRefresh = now; state.softRefresh() }
+        else if (now - lastLiveRefresh >= 180_000) { lastLiveRefresh = now; state.softRefresh(listOf("subs", "hub:LIVE").filter { state.hasFeed(it) }) }
     }
 
     /**
@@ -325,6 +384,7 @@ class LumenActivity : ComponentActivity() {
         if (::state.isInitialized) {
             // Back from the player: a playlist's "stop at the end" was for that playlist only.
             PlaylistPrefs.restoreMode(this)
+            refreshIfStale()
             // What you watched on YouTube elsewhere (phone, computer): progress bars and where to continue.
             lifecycleScope.launch { LumenData.loadYtProgress() }
             // Back from the player: what was watched moves to the front of Continue watching.
@@ -350,6 +410,7 @@ class LumenActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!::state.isInitialized) return super.dispatchKeyEvent(event)
+        lastKeyAt = System.currentTimeMillis()
         if (state.switching != null) return true
         // ≡ (Menu) opens and closes the quick settings (Info / Guide too, for remotes without ≡); Back closes them first.
         if (event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_INFO || event.keyCode == KeyEvent.KEYCODE_GUIDE) {
@@ -490,7 +551,7 @@ private fun LumenRootInner(state: LumenState) {
             }
             ProfileSwitcher(state.profilesOpen) { state.profilesOpen = false }
             if (!state.welcome) UpdatePrompt()
-            if (state.welcome) WelcomeScreen { state.welcome = false }
+            if (state.welcome) { val wc = androidx.compose.ui.platform.LocalContext.current; WelcomeScreen { WelcomeDay.mark(wc); state.welcome = false } }
             ExitHint(state)
             state.switching?.let { SwitchingScreen(it) }
             // The BTC price window (drawn here when the quick-settings service, which shows it over every app, is off).

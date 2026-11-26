@@ -180,7 +180,10 @@ fun GalleryHome(
     val filters = remember { FocusRequester() }
     val grid = rememberLazyGridState()
     // A new category starts at its first row (under the design's own top part).
-    LaunchedEffect(catName) { if (catName != null) runCatching { grid.scrollToItem(if (header != null) 1 else 0) } }
+    // Another category: the tabs stay exactly where they are (only when they were scrolled up out of view does the
+    // list come back to them), so moving along the tabs never makes the page jump.
+    val tabsIndex = if (header != null) 1 else 0
+    LaunchedEffect(catName) { if (grid.firstVisibleItemIndex > tabsIndex) runCatching { grid.scrollToItem(tabsIndex) } }
     // The first tile takes focus when Home opens (not when you're moving through the tabs) — unless the design's own
     // top part (a hero with Play) takes it.
     val firstTile = remember { FocusRequester() }

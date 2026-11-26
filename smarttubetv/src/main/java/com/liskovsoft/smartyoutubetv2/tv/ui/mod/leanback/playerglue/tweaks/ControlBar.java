@@ -37,6 +37,8 @@ class ControlBar extends LinearLayout {
     private static int sSharedFocusIndex = -1;
     private boolean mIsSharedFocusEnabled = true;
     private boolean mDefaultFocusToMiddle = true;
+    // Klio: the bar starts on this button (play/pause, after the "back" skip button)
+    private int mFirstFocusIndex = 0;
     private boolean mFocusRecovery = true;
 
     public ControlBar(Context context, AttributeSet attrs) {
@@ -51,6 +53,10 @@ class ControlBar extends LinearLayout {
 
     void setDefaultFocusToMiddle(boolean defaultFocusToMiddle) {
         mDefaultFocusToMiddle = defaultFocusToMiddle;
+    }
+
+    void setFirstFocusIndex(int index) {
+        mFirstFocusIndex = index;
     }
 
     /**
@@ -72,7 +78,7 @@ class ControlBar extends LinearLayout {
     }
 
     int getDefaultFocusIndex() {
-        return mDefaultFocusToMiddle ? getChildCount() / 2 : 0;
+        return mDefaultFocusToMiddle ? getChildCount() / 2 : Math.max(0, Math.min(mFirstFocusIndex, getChildCount() - 1));
     }
 
     @Override

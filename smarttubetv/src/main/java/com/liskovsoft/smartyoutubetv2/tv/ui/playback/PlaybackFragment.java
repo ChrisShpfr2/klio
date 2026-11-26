@@ -886,6 +886,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             mPlayerGlue.setTitle(video.getTitleFull() != null ? video.getTitleFull() : "...");
             mPlayerGlue.setSubtitle(video.getSecondTitleFull() != null ? createSubtitle(video) : "...");
             mPlayerGlue.setVideo(video);
+            // Klio: the Live button (jump to live) for live streams.
+            mPlayerGlue.setLive(video.isLive && !video.isUpcoming);
         }
     }
 
@@ -1196,6 +1198,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     @Override
     public void setVideoGravity(int gravity) {
         setGravity(gravity);
+    }
+
+    @Override
+    public Throwable getUnthrownError() {
+        return mExoPlayerController.getUnthrownError();
     }
 
     // End Engine Events

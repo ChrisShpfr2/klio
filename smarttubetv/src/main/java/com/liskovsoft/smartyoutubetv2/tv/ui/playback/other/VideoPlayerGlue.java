@@ -83,6 +83,9 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     private final PlaybackControlsRow.SkipNextAction mSkipNextAction;
     private final PlaybackControlsRow.FastForwardAction mFastForwardAction;
     private final PlaybackControlsRow.RewindAction mRewindAction;
+    // Klio: jump to the live edge (only while a live stream plays)
+    private final Action mLiveAction;
+    private boolean mLiveShown;
     private final Map<Integer, Action> mActions = new HashMap<>();
     private final OnActionClickedListener mActionListener;
     private final PlayerTweaksData mPlayerTweaksData;
@@ -104,6 +107,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         mSkipNextAction = new PlaybackControlsRow.SkipNextAction(context);
         mFastForwardAction = new PlaybackControlsRow.FastForwardAction(context);
         mRewindAction = new PlaybackControlsRow.RewindAction(context);
+        mLiveAction = new Action(R.id.action_klio_live, "Live", null, androidx.core.content.ContextCompat.getDrawable(context, R.drawable.action_klio_live));
 
         ThumbsUpAction thumbsUpAction = new ThumbsUpAction(context);
         ThumbsDownAction thumbsDownAction = new ThumbsDownAction(context);
@@ -142,8 +146,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         // Will display as follows:
         // play/pause, previous, rewind, fast forward, next
         //   > /||      |<        <<        >>         >|
+        // Klio: ⟲ ▶ ⟳ — back and forward (Settings → Player → Skip) around play / pause, as YouTube has them.
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE)) {
+            adapter.add(mRewindAction);
             super.onCreatePrimaryActions(adapter);
+            adapter.add(mFastForwardAction);
         }
 
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PREVIOUS)) {
@@ -289,13 +296,13 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         }
     }
 
-    /** Skips backwards 10 seconds. */
+    /** Skips backwards (Klio: Settings → Player → Skip, 10 seconds by default). */
     public void rewind() {
         if (isSeekBlocked()) {
             return;
         }
 
-        long newPosition = getCurrentPosition() - TEN_SECONDS;
+        long newPosition = getCurrentPosition() - com.liskovsoft.smartyoutubetv2.tv.lumen.PlayerSkip.ms(getContext());
         newPosition = (newPosition < 0) ? 0 : newPosition;
         getPlayerAdapter().seekTo(newPosition);
     }
@@ -303,7 +310,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     /** Skips forward 10 seconds. */
     public void fastForward() {
         if (!isSeekBlocked() && getDuration() > -1) {
-            long newPosition = getCurrentPosition() + TEN_SECONDS;
+            long newPosition = getCurrentPosition() + com.liskovsoft.smartyoutubetv2.tv.lumen.PlayerSkip.ms(getContext());
             newPosition = Math.min(newPosition, getDuration());
             getPlayerAdapter().seekTo(newPosition);
         }
@@ -379,6 +386,13 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         return result;
     }
 
+    /** Klio: the Live button is there while a live stream plays (after ⟲ ▶ ⟳). */
+    public void setLive(boolean live) {
+        if (live == mLiveShown) return;
+        mLiveShown = live;
+        if (live) addPrimaryAction(mLiveAction, 3); else removePrimaryAction(mLiveAction);
+    }
+
     private boolean dispatchAction(Action action) {
         if (action == null) {
             return false;
@@ -393,6 +407,10 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         // Primary actions are handled manually.
         if (action == mRewindAction) {
             rewind();
+            handled = true;
+        } else if (action == mLiveAction) {
+            // Klio: to the live edge (a few seconds behind it, so it doesn't stall).
+            if (getDuration() > 0) getPlayerAdapter().seekTo(Math.max(0, getDuration() - 3_000));
             handled = true;
         } else if (action == mFastForwardAction) {
             fastForward();

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Klio: jump to the live edge of a live stream -->
+    <item name="action_klio_live" type="id" />
+</resources>

@@ -62,6 +62,23 @@ enum class Mood(
     SAKURA("Sakura", "Plum night, blossom pink", 0xFF120A12, 0xFF22142A, 0xFFFF9EC7, 0xFFC9A7FF, listOf(0xFF3E1A3A, 0xFF4A2246, 0xFF1C0F1E, 0xFF120A12)),
 }
 
+/** How often the feeds load again by themselves (only while you're not pressing keys, so nothing moves under you). */
+enum class AutoRefresh(override val label: String, val min: Int) : Choice { OFF("Off", 0), M5("Every 5 min", 5), M15("Every 15 min", 15), M30("Every 30 min", 30), H1("Every hour", 60) }
+
+/**
+ * Topics you can keep off Home (and the other feeds made for you): recognised from the title and channel. Explore's
+ * own category, search and your subscriptions still show them.
+ */
+enum class Topic(val label: String, words: String) {
+    GAMING("Gaming", "gaming|gameplay|gamer|let'?s ?play|lets ?play|playthrough|walkthrough|speedrun|e-?sports?|minecraft|fortnite|roblox|gta ?(v|5|6|vi|online)?|grand theft auto|valorant|league of legends|counter[- ]?strike|cs2|call of duty|warzone|apex legends|overwatch|pok[eé]mon|zelda|elden ring|ea ?fc ?\\d*|fifa ?\\d+|nintendo|playstation|ps5|xbox|steam deck|twitch|zocken|game ?review|video ?games?|gamescom|battlefield|cyberpunk|assassin'?s creed|red dead|skyrim|the sims|clash royale|brawl stars"),
+    SPORTS("Sports", "highlights|bundesliga|champions league|premier league|la liga|nba|nfl|ufc|mma|formula ?1|f1|tennis|boxing|boxen|fußball|soccer|football match|goals"),
+    NEWS("News", "news|nachrichten|breaking|tagesschau|heute journal|politik|politics|election|wahlkampf|bundestag"),
+    MUSIC("Music", "official (music )?video|lyric video|lyrics|music video|\\bft\\.|feat\\.|remix|official audio|full album"),
+    ;
+    val regex = Regex("\\b($words)\\b", RegexOption.IGNORE_CASE)
+    fun matches(v: com.liskovsoft.smartyoutubetv2.common.app.models.data.Video) = regex.containsMatchIn(v.title.orEmpty()) || regex.containsMatchIn(v.author.orEmpty())
+}
+
 /** Home as rows you scroll sideways, or as one tile gallery (chosen per design). */
 enum class HomeView(override val label: String) : Choice { ROWS("Rows"), GALLERY("Gallery") }
 
@@ -133,6 +150,9 @@ class LumenConfig(private val c: Context) {
     var startPage by en("start_page", StartPage.HOME, StartPage.values())
     var homeRows by str("home_rows", HomeRowKind.values().joinToString(",") { it.name })
     var hiddenRows by str("hidden_rows", "GAMING,NEWS,SPORTS,HISTORY,PLAYLISTS")
+    /** Topics kept off Home (comma names of [Topic]). */
+    var hiddenTopics by str("hidden_topics", "")
+    var autoRefresh by en("auto_refresh", AutoRefresh.M15, AutoRefresh.values())
     var hiddenNav by str("hidden_nav", "")
     /** The order of the sidebar / top bar entries ("" = each design's own). */
     var navOrder by str("nav_order", "")
@@ -228,7 +248,8 @@ class LumenConfig(private val c: Context) {
     fun rowOn(r: HomeRowKind) = r.name !in hiddenRows.split(',')
 
     /** What the filters depend on: rows filter again only when one of them changes. */
-    fun filterKey() = listOf(hideWatched, hideShorts, hideLiveInFeeds, hideUpcoming, minLength, blockedWords, rowLength, PageFilter.key())
+    fun topicOn(t: Topic) = t.name !in hiddenTopics.split(',')
+    fun filterKey() = listOf(hiddenTopics, hideWatched, hideShorts, hideLiveInFeeds, hideUpcoming, minLength, blockedWords, rowLength, PageFilter.key())
 
     /** A row's videos after Settings → What's shown (and the row length). */
     /** Remembers a search (newest first, ten kept). */
@@ -237,7 +258,9 @@ class LumenConfig(private val c: Context) {
         recentSearches = list.take(10).joinToString("\n"); save()
     }
 
-    fun keep(list: List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video>, cap: Boolean = true): List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video> {
+    fun keep(list: List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video>, cap: Boolean = true, topics: Boolean = true): List<com.liskovsoft.smartyoutubetv2.common.app.models.data.Video> {
+        val offTopics = if (topics) Topic.values().filter { !topicOn(it) } else emptyList()
+        val list = if (offTopics.isEmpty()) list else list.filter { v -> offTopics.none { it.matches(v) } }
         val words = blockedWords.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         val min = minLength.seconds
         val out = if (!hideWatched && !hideShorts && !hideLiveInFeeds && !hideUpcoming && min == 0 && words.isEmpty()) list else list.filter { v ->
@@ -273,7 +296,7 @@ class LumenConfig(private val c: Context) {
             putBoolean("card_duration", cardDuration); putBoolean("card_progress", cardProgress); putBoolean("card_channel", cardChannel)
             putBoolean("shorts_square", shortsSquare); putBoolean("greeting", greeting); putString("name", name)
             putBoolean("hero_follows", heroFollowsFocus); putString("hero_speed", heroSpeed.name); putString("start_page", startPage.name)
-            putString("home_rows", homeRows); putString("hidden_rows", hiddenRows); putString("hidden_nav", hiddenNav); putString("nav_order", navOrder)
+            putString("home_rows", homeRows); putString("hidden_rows", hiddenRows); putString("hidden_topics", hiddenTopics); putString("auto_refresh", autoRefresh.name); putString("hidden_nav", hiddenNav); putString("nav_order", navOrder)
             putBoolean("side_peek", sidePeek); putFloat("up_next", upNextCount); putBoolean("live_dictation", liveDictation)
             putString("dictation_lang", dictationLanguage); putBoolean("suggestions", suggestions)
             putBoolean("hero_on", heroOn); putString("hero_size", heroSize.name); putString("hero_source", heroSource.name)

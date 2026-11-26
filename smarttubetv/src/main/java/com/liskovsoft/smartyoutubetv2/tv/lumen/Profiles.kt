@@ -226,3 +226,11 @@ object ProfileSettings {
 /** Keeps focus inside (a dialog over a page): moving past its edges does nothing. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.trapFocus(): Modifier = this.focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
+
+/** "Who's watching?" is shown on the first start of each day. */
+object WelcomeDay {
+    private fun today() = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+    private fun p(c: Context) = c.getSharedPreferences("lumen_profiles", Context.MODE_PRIVATE)
+    fun due(c: Context) = p(c).getString("welcome_day", null) != today()
+    fun mark(c: Context) = p(c).edit().putString("welcome_day", today()).apply()
+}

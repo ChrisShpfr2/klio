@@ -469,6 +469,15 @@ private fun LazyListScope.homeSection() {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Heading("RECOMMENDATIONS")
             ChoiceRow("For You is made by", "Klio: YouTube's picks re-ranked with your history, channels you watch, fresh uploads, variety — and nothing you've seen", RecsMode.values(), c.recs) { c.recs = it; c.save() }
+            ChoiceRow("Refresh the feeds", "New videos load by themselves (live streams every few minutes), only while you're not pressing keys", AutoRefresh.values(), c.autoRefresh) { c.autoRefresh = it; c.save() }
+            Heading("TOPICS ON HOME — in rows and in the gallery")
+            Topic.values().forEach { tp ->
+                SwitchRow("Show ${tp.label}", "Off: ${tp.label.lowercase()} videos stay off Home (Explore's own category, search and subscriptions still show them)", c.topicOn(tp)) { on ->
+                    val off = c.hiddenTopics.split(',').filter { it.isNotBlank() }.toMutableSet()
+                    if (on) off.remove(tp.name) else off += tp.name
+                    c.hiddenTopics = off.joinToString(","); c.save()
+                }
+            }
             Heading("HERO (THE TOP OF HOME)")
             SwitchRow("Show the hero", "Off: Home starts with the rows", c.heroOn) { c.heroOn = it; c.save() }
             ChoiceRow("Hero size", null, HeroSize.values(), c.heroSize) { c.heroSize = it; c.save() }
@@ -588,6 +597,9 @@ private fun LazyListScope.playerSection() {
         val c = LocalConfig.current
         val ctx = LocalContext.current
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Heading("SKIP")
+            var skip by remember { mutableStateOf(PlayerSkip.step(ctx)) }
+            ChoiceRow("⟲ ⟳ skip", "How far the back and forward buttons beside play / pause jump", SkipStep.values(), skip) { skip = it; PlayerSkip.set(ctx, it) }
             Heading("SIDE PEEK")
             SwitchRow("Side Peek", "Up Next beside the video while the controls show", c.sidePeek) { c.sidePeek = it; c.save() }
             StepRow("Up Next length", null, c.upNextCount, 5f..40f, 5f, { "${it.toInt()} videos" }) { c.upNextCount = it; c.save() }
@@ -615,12 +627,24 @@ private fun LazyListScope.tvSection() {
         androidx.compose.runtime.LaunchedEffect(Unit) { BtcTicker.load(ctx) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Heading("QUICK SETTINGS IN EVERY APP")
+            val can = remember(tick) { LumenQuickService.canSwitch(ctx) }
             SettingRow(
-                "Quick settings everywhere", if (on) "On — press ≡ twice quickly in any app (or your shortcut below)" else "Off — OK opens the TV's Accessibility settings: turn on \"Klio quick settings\"",
-                if (on) "On" else "Off", onClick = { LumenQuickService.openSettings(ctx); tick++ },
+                "Quick settings everywhere",
+                when {
+                    on -> "On — press ≡ twice quickly in any app (or your shortcut below). Klio switches it on again if the TV turns it off."
+                    can -> "Off — OK turns it on"
+                    else -> "Off — this TV needs a one-time step first (see below), then OK turns it on"
+                },
+                if (on) "On" else "Off",
+                onClick = {
+                    // With the one-time permission Klio switches the service itself; without it, the TV's settings.
+                    if (can) { LumenQuickService.want(ctx, !on); LumenQuickService.setEnabled(ctx, !on) }
+                    else LumenQuickService.openSettings(ctx)
+                    tick++
+                },
             )
             ChoiceRow("Opens with", "≡ twice: apps keep their own ≡ (the first press). ≡ once: quickest, but apps no longer get ≡. Hold Home: instead of Fire TV's own menu.", GlobalTrigger.values(), trig) { trig = it; prefs.edit().putString("global_trigger", it.key).apply() }
-            T("Fire OS doesn't let apps add to its own quick settings, so Klio adds its own panel over any app: brightness and night tint for the whole TV, volume, play/pause, sleep timer, Klio and Fire TV settings. It runs as an accessibility service: it only watches for its shortcut and uses the arrow keys while the panel is open — nothing is recorded or sent anywhere. If the service isn't listed on your TV, turn it on from a computer with:  adb shell settings put secure enabled_accessibility_services ${ctx.packageName}/com.liskovsoft.smartyoutubetv2.tv.lumen.LumenQuickService  and  adb shell settings put secure accessibility_enabled 1", 12.sp, t.textDim, maxLines = 8, modifier = Modifier.padding(6.dp))
+            T("Fire OS doesn't let apps add to its own quick settings, so Klio adds its own panel over any app: brightness and night tint for the whole TV, volume, play/pause, sleep timer, Klio and Fire TV settings. It runs as an accessibility service: it only watches for its shortcut and uses the arrow keys while the panel is open — nothing is recorded or sent anywhere. One-time step per TV (from a computer on the same network, with adb):  ${LumenQuickService.grantCommand(ctx)}  — after that this switch turns it on and off, and Klio keeps it on.", 12.sp, t.textDim, maxLines = 8, modifier = Modifier.padding(6.dp))
             Heading("BTC PRICE WINDOW")
             SwitchRow("BTCUSDT.P price", "A small glass window at the top right with Binance's BTC perpetual price, the 24 h change and the last hour — over Klio and every app (with quick settings everywhere on). Also in the quick settings.", BtcTicker.on) { BtcTicker.setOn(ctx, it) }
             ChoiceRow("Shows", "The price and its 24 h change, with or without the last hour as a chart", TickerStyle.values(), BtcTicker.style) { BtcTicker.setStyle(ctx, it) }

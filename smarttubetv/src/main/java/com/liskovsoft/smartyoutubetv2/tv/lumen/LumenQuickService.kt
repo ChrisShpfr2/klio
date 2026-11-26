@@ -109,6 +109,16 @@ class LumenQuickService : AccessibilityService() {
                         "open" -> show()
                         "close" -> close()
                         "key" -> { val k = i.getIntExtra("key", 0); panelKey(KeyEvent(KeyEvent.ACTION_DOWN, k)); panelKey(KeyEvent(KeyEvent.ACTION_UP, k)) }
+                        // Tests: the player's audio format (aac / ac3 / default) and video format (4k / auto).
+                        "format" -> {
+                            val d = com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(c)
+                            when (i.getStringExtra("audio")) {
+                                "aac" -> d.setFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.AUDIO_HQ_MP4A)
+                                "ac3" -> d.setFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.AUDIO_51_AC3)
+                                "default" -> d.setFormat(d.defaultAudioFormat)
+                            }
+                            log("test: audio=${d.getFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.TYPE_AUDIO)} video=${d.getFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.TYPE_VIDEO)}")
+                        }
                         // Tests: switch the design and which designs show Home as a gallery, then restart Klio.
                         "design" -> {
                             log("test: design was ${LumenPrefs.design(c)} gallery_designs was ${c.getSharedPreferences("lumen_config", Context.MODE_PRIVATE).getString("gallery_designs", "GALLERY")}")
@@ -620,6 +630,38 @@ class LumenQuickService : AccessibilityService() {
             val list = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
             return list.split(':').any { it.startsWith(c.packageName + "/") && it.endsWith("LumenQuickService") }
         }
+
+        private fun component(c: Context) = c.packageName + "/" + LumenQuickService::class.java.name
+
+        /** Whether Klio may switch its service on itself (granted once: adb shell pm grant <pkg> WRITE_SECURE_SETTINGS). */
+        fun canSwitch(c: Context) = c.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        /** The one-time command that lets Klio switch its quick settings on by itself. */
+        fun grantCommand(c: Context) = "adb shell pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS"
+
+        /**
+         * Switches the quick-settings service on (or off), keeping other apps' accessibility services. Works only with
+         * the permission above; returns false without it.
+         */
+        fun setEnabled(c: Context, on: Boolean): Boolean {
+            if (!canSwitch(c)) return false
+            return runCatching {
+                val r = c.contentResolver
+                val list = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+                    .split(':').filter { it.isNotBlank() && !it.endsWith("LumenQuickService") }
+                val next = if (on) list + component(c) else list
+                Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, next.joinToString(":"))
+                if (on) Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                true
+            }.getOrDefault(false)
+        }
+
+        /** Quick settings everywhere turned on in Klio, but the TV switched the service off: on again (if allowed). */
+        fun keepOn(c: Context) {
+            val p = c.getSharedPreferences("lumen_quick", Context.MODE_PRIVATE)
+            if (p.getBoolean("want_everywhere", true) && !enabled(c)) setEnabled(c, true)
+        }
+        fun want(c: Context, on: Boolean) = c.getSharedPreferences("lumen_quick", Context.MODE_PRIVATE).edit().putBoolean("want_everywhere", on).apply()
 
         /** Opens the TV's accessibility settings, where the service is turned on. */
         fun openSettings(c: Context): Boolean = runCatching {

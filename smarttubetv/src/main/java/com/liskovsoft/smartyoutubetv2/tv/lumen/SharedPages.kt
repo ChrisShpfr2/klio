@@ -103,7 +103,7 @@ fun FeedGrid(key: String, columns: Int, style: CardStyle, shorts: Boolean = fals
     val s = LocalState.current
     val f = s.feed(key, source = source)
     val cfg = LocalConfig.current
-    val all = cfg.keep(f.rows.value.flatMap { it.videos }.filter(filter).distinctBy { it.videoId ?: it.title }, cap = false)
+    val all = cfg.keep(f.rows.value.flatMap { it.videos }.filter(filter).distinctBy { it.videoId ?: it.title }, cap = false, topics = false)
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     LazyVerticalGrid(
         GridCells.Fixed(columns), state = gridState, modifier = Modifier.upWithinList(gridState), contentPadding = PaddingValues(start = Space.page, end = Space.page, bottom = 60.dp),
@@ -161,10 +161,20 @@ fun FeedGrid(key: String, columns: Int, style: CardStyle, shorts: Boolean = fals
     val t = LocalLumen.current
     val ctx = LocalContext.current
     val f = s.feed("channels") { LumenData.channels() }
-    val channels = f.rows.value.flatMap { it.videos }
+    val ytHistory = s.feed("history") { LumenData.history() }.rows.value
+    // The channels you watch most first (Klio's history on this TV plus your YouTube history); the rest as YouTube
+    // orders them (new uploads first).
+    val channels = remember(f.rows.value, ytHistory, LumenHistory.tick.intValue) {
+        val watched = (LumenHistory.all(ctx) + ytHistory.flatMap { it.videos }).distinctBy { it.videoId ?: it.title }
+        val byId = watched.groupingBy { it.channelId.orEmpty() }.eachCount()
+        val byName = watched.groupingBy { runCatching { it.getAuthor() }.getOrNull().orEmpty().lowercase() }.eachCount()
+        f.rows.value.flatMap { it.videos }.distinctBy { it.channelId ?: it.title }.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<Video>> { (_, c) -> maxOf(byId[c.channelId.orEmpty()] ?: 0, byName[c.title.orEmpty().lowercase()] ?: 0) }.thenBy { it.index })
+            .map { it.value }
+    }
     if (channels.isEmpty()) return
     LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        items(channels.distinctBy { it.channelId ?: it.title }, key = { it.channelId ?: it.title ?: "" }) { c ->
+        items(channels, key = { it.channelId ?: it.title ?: "" }) { c ->
             Focusable(onClick = { s.openChannel(c) }, onLongClick = { LumenData.menu(ctx, c) }) { focused ->
                 Column(Modifier.width(size + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
@@ -447,7 +457,7 @@ fun SearchResults(q: String, filter: SearchFilter, first: FocusRequester? = null
     val channels = all.filter { it.isChannel }
     val videos = all.filter { !it.isChannel }.filter { v ->
         !cfg.searchHideWatched || (v.videoId !in watched && LumenData.progress(v) < 30f)
-    }.let { cfg.keep(it, cap = false) }
+    }.let { cfg.keep(it, cap = false, topics = false) }
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     // The first result takes focus once it's there (after a search).
     if (takeFocus && first != null && (videos.isNotEmpty() || channels.isNotEmpty())) LaunchedEffect(q, filter, videos.size > 0) {
