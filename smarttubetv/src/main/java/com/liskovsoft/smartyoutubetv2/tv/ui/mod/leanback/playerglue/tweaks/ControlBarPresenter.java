@@ -97,6 +97,7 @@ class ControlBarPresenter extends Presenter {
             }
             mControlBar.setDefaultFocusToMiddle(mDefaultFocusToMiddle);
             mControlBar.setFirstFocusIndex(mFirstFocusIndex);
+            mControlBar.setKlioGroups(mKlioCenterFromEnd, mKlioRightFromEnd);
             mControlBar.setFocusRecovery(mFocusRecovery);
             mControlBar.setSharedFocusEnabled(mIsSharedFocusEnabled);
             mControlBar.setOnChildFocusedListener(new ControlBar.OnChildFocusedListener() {
@@ -226,6 +227,14 @@ class ControlBarPresenter extends Presenter {
     /** Klio: which button the bar starts on. */
     public void setFirstFocusIndex(int index) {
         mFirstFocusIndex = index;
+    }
+    int mKlioCenterFromEnd = -1;
+    int mKlioRightFromEnd = -1;
+
+    /** Klio: buttons in groups across the width (see ControlBar#setKlioGroups). */
+    public void setKlioGroups(int centerFromEnd, int rightFromEnd) {
+        mKlioCenterFromEnd = centerFromEnd;
+        mKlioRightFromEnd = rightFromEnd;
     }
     boolean mFocusRecovery = true;
     boolean mIsSharedFocusEnabled = true;

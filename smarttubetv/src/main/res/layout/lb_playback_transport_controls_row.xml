@@ -85,9 +85,11 @@
                       android:focusable="true"
                       android:layout_height="1dp"/>
 
-        <!-- Klio: YouTube's layout. A pill of buttons at the top right (like, dislike, quality, subtitles…) with the
-             quality and the clock on the left, then the progress across the whole width, then one row: ⟲ ▶ ⟳ and
-             the other buttons, and the time right after them. Every SmartTube button stays (same views, same ids). -->
+        <!-- Klio (the player mockups): above the progress, the favorites pill on the left and like / dislike /
+             playlist / channel on the right (one bar, spread by ControlBar#setKlioGroups); then the progress across
+             the width; then ▶ and the time on the left, Up next in the middle, autoplay, subtitles, quality and More on
+             the right. The title, quality and clock are drawn at the top by KlioHud (quality_info stays, hidden, as
+             its source). Same views, same ids. -->
         <RelativeLayout android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layoutDirection="ltr"
@@ -100,6 +102,7 @@
                             android:layoutDirection="ltr"
                             android:layout_alignParentStart="true"
                             android:layout_alignParentBottom="true"
+                            android:visibility="invisible"
                             android:focusable="false" >
                 <TextView
                     android:id="@+id/quality_info"
@@ -118,7 +121,7 @@
 
             <FrameLayout
                 android:id="@+id/secondary_controls_dock"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true" >
             </FrameLayout>
@@ -139,7 +142,7 @@
 
             <FrameLayout
                 android:id="@+id/controls_dock"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
@@ -149,8 +152,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layoutDirection="ltr"
-                            android:layout_toEndOf="@+id/controls_dock"
-                            android:layout_marginStart="12dp"
+                            android:layout_alignParentStart="true"
+                            android:layout_marginStart="64dp"
                             android:layout_centerVertical="true"
                             android:focusable="false" >
                 <RelativeLayout android:id="@+id/current_time_wrapper"
@@ -185,6 +188,7 @@
 
                 <TextView
                     android:id="@+id/ending_time"
+                    android:visibility="gone"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_below="@+id/current_time_wrapper"

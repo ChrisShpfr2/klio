@@ -630,7 +630,8 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                     mControlsVh.view.setVisibility(View.VISIBLE);
                     mSecondaryControlsVh.view.setVisibility(View.VISIBLE);
                     mDescriptionViewHolder.view.setVisibility(View.VISIBLE);
-                    mAdditionalInfo.setVisibility(View.VISIBLE);
+                    // Klio: the quality and clock are drawn at the top (KlioHud reads quality_info from here).
+                    mAdditionalInfo.setVisibility(View.INVISIBLE);
                     //mTimeInfo.setVisibility(View.VISIBLE);
                     // Don't set to GONE or carousel will crash (can't properly calculate length)
                     mThumbsBarWrapper.setVisibility(View.INVISIBLE);
@@ -778,11 +779,13 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                 } else {
                     mEndingTime.setVisibility(View.GONE);
                 }
+                mEndingTime.setVisibility(View.GONE); // Klio: just the time pill, as in the mockups
             }
         }
 
         void setQualityInfo(String content) {
             if (content != null) {
+                mQualityInfo.setText(content); // Klio: the HUD's quality chip reads it
                 if (mPlayerData.isQualityInfoEnabled()) {
                     mQualityInfo.setText(content);
                     mQualityInfo.setVisibility(View.VISIBLE);
@@ -920,12 +923,15 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
 
         mPlaybackControlsPresenter = new ControlBarPresenter(com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_control_bar);
         mPlaybackControlsPresenter.setDefaultFocusToMiddle(false);
-        // Klio: ⟲ ▶ ⟳ — the bar starts on play/pause, between the skip buttons.
-        mPlaybackControlsPresenter.setFirstFocusIndex(1);
+        // Klio: the bar starts on play/pause (left); Up next sits in the middle, autoplay, subtitles, quality and More
+        // at the right. Above the progress: the favorites pill on the left, like / dislike / playlist / channel right.
+        mPlaybackControlsPresenter.setFirstFocusIndex(0);
+        mPlaybackControlsPresenter.setKlioGroups(5, 4);
         mPlaybackControlsPresenter.setFocusRecovery(true);
         mSecondaryControlsPresenter = new ControlBarPresenter(com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_control_bar);
         mSecondaryControlsPresenter.setDefaultFocusToMiddle(false);
         mSecondaryControlsPresenter.setFocusRecovery(true);
+        mSecondaryControlsPresenter.setKlioGroups(-1, 4);
 
         mPlaybackControlsPresenter.setOnControlSelectedListener(mOnControlSelectedListener);
         mSecondaryControlsPresenter.setOnControlSelectedListener(mOnControlSelectedListener);

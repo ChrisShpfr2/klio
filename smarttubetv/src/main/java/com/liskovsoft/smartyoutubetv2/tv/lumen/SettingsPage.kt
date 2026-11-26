@@ -597,9 +597,6 @@ private fun LazyListScope.playerSection() {
         val c = LocalConfig.current
         val ctx = LocalContext.current
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Heading("SKIP")
-            var skip by remember { mutableStateOf(PlayerSkip.step(ctx)) }
-            ChoiceRow("⟲ ⟳ skip", "How far the back and forward buttons beside play / pause jump", SkipStep.values(), skip) { skip = it; PlayerSkip.set(ctx, it) }
             Heading("SIDE PEEK")
             SwitchRow("Side Peek", "Up Next beside the video while the controls show", c.sidePeek) { c.sidePeek = it; c.save() }
             StepRow("Up Next length", null, c.upNextCount, 5f..40f, 5f, { "${it.toInt()} videos" }) { c.upNextCount = it; c.save() }

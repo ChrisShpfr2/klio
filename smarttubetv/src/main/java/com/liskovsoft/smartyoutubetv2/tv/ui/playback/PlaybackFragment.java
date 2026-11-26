@@ -110,6 +110,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     private com.liskovsoft.smartyoutubetv2.tv.lumen.SidePeek mSidePeek;
     /** Lumen TV: the Apple TV-style quick settings (≡) and the brightness layer over the video. */
     private com.liskovsoft.smartyoutubetv2.tv.lumen.PlayerQuick mQuick;
+    private com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMore mMore;
     private String mSidePeekVideoId;
     private ListRowPresenter mRowPresenter;
     private VideoCardPresenter mCardPresenter;
@@ -190,6 +191,24 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
                     });
             // Lumen TV: SmartTube's controls in liquid glass.
             com.liskovsoft.smartyoutubetv2.tv.lumen.LumenPlayerSkin.install(getActivity(), root);
+            // Klio: the title / quality / clock at the top and the big ▶ while paused; the More panel (⋯).
+            com.liskovsoft.smartyoutubetv2.tv.lumen.KlioHud.attach((androidx.activity.ComponentActivity) getActivity(), root,
+                    new com.liskovsoft.smartyoutubetv2.tv.lumen.KlioHudSource() {
+                        @Override public boolean controlsShown() { return isControlsOverlayVisible(); }
+                        @Override public boolean suggestionsShown() { return isSuggestionsShown(); }
+                        @Override public boolean playing() { return mPlayerGlue != null && mPlayerGlue.isPlaying(); }
+                        @Override public Video video() { return getVideo(); }
+                    });
+            mMore = com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMore.attach((androidx.activity.ComponentActivity) getActivity(), root,
+                    () -> mPlayerGlue != null ? mPlayerGlue.getKlioMoreActions() : java.util.Collections.<androidx.leanback.widget.Action>emptyList(),
+                    action -> {
+                        if (mPlayerGlue != null) mPlayerGlue.performKlioAction(action);
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    () -> {
+                        if (mPlayerGlue != null) mPlayerGlue.refreshKlioFavorites();
+                        return kotlin.Unit.INSTANCE;
+                    });
         }
 
         return root;
@@ -197,7 +216,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     /** Lumen TV: the quick settings are open (keys belong to them). */
     public boolean isQuickOpen() {
-        return mQuick != null && mQuick.isOpen();
+        return (mQuick != null && mQuick.isOpen()) || (mMore != null && mMore.isOpen());
     }
 
     /** Lumen TV: right from the controls into the Side Peek panel. True when the key was used. */
@@ -212,6 +231,17 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             return true;
         }
         if (mQuick != null && mQuick.isOpen()) return false; // keys go to the panel
+        // Klio: the More panel has the keys; Back closes it.
+        if (mMore != null && mMore.isOpen()) {
+            if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    mMore.close();
+                    showOverlay(true); // back to the controls, where ⋯ was
+                }
+                return true;
+            }
+            return false;
+        }
         return mSidePeek != null && mSidePeek.onKey(event);
     }
 
@@ -538,6 +568,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         // Static sabr timeline doesn't know the live stream state. Ask the controller when needed (like dash does)
         mPlayerGlue.setLiveStateProvider(mExoPlayerController);
         mPlayerGlue.setControlsOverlayAutoHideEnabled(false); // don't show controls on some player events like play/pause/end
+        // Klio: Up next shows the suggestions under the video; ⋯ opens the More panel.
+        mPlayerGlue.setKlioHandlers(() -> showSuggestions(true), () -> { if (mMore != null) mMore.show(); });
         StoryboardSeekDataProvider.setSeekProvider(mPlayerGlue);
         hideControlsOverlay(true); // fix player ui not synced correctly
 

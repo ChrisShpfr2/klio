@@ -86,6 +86,12 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     // Klio: jump to the live edge (only while a live stream plays)
     private final Action mLiveAction;
     private boolean mLiveShown;
+    // Klio: Up next (the suggestions) and More (every other option, with favorites on the player screen)
+    private final Action mUpNextAction;
+    private final Action mMoreAction;
+    private Runnable mOnUpNext;
+    private Runnable mOnMore;
+    private String mChannelIconUrl;
     private final Map<Integer, Action> mActions = new HashMap<>();
     private final OnActionClickedListener mActionListener;
     private final PlayerTweaksData mPlayerTweaksData;
@@ -108,6 +114,8 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         mFastForwardAction = new PlaybackControlsRow.FastForwardAction(context);
         mRewindAction = new PlaybackControlsRow.RewindAction(context);
         mLiveAction = new Action(R.id.action_klio_live, "Live", null, androidx.core.content.ContextCompat.getDrawable(context, R.drawable.action_klio_live));
+        mUpNextAction = new Action(R.id.action_klio_upnext, "Up next", null, androidx.core.content.ContextCompat.getDrawable(context, R.drawable.action_klio_upnext));
+        mMoreAction = new Action(R.id.action_klio_more, "More", null, androidx.core.content.ContextCompat.getDrawable(context, R.drawable.action_klio_more));
 
         ThumbsUpAction thumbsUpAction = new ThumbsUpAction(context);
         ThumbsDownAction thumbsDownAction = new ThumbsDownAction(context);
@@ -140,110 +148,103 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         putAction(new SoundOffAction(context));
     }
 
+    /**
+     * Klio's player (the mockups): ▶ on the left (Live after it during a live stream), Up next in the middle, and
+     * autoplay / repeat, subtitles, quality and More on the right. No skip buttons: ◀ ▶ on the remote seek. Every
+     * other SmartTube option is in the More panel, and the ones starred there sit in the pill above the progress line.
+     */
     @Override
     protected void onCreatePrimaryActions(ArrayObjectAdapter adapter) {
         // Order matters, super.onCreatePrimaryActions() will create the play / pause action.
-        // Will display as follows:
-        // play/pause, previous, rewind, fast forward, next
-        //   > /||      |<        <<        >>         >|
-        // Klio: ⟲ ▶ ⟳ — back and forward (Settings → Player → Skip) around play / pause, as YouTube has them.
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE)) {
-            adapter.add(mRewindAction);
-            super.onCreatePrimaryActions(adapter);
-            adapter.add(mFastForwardAction);
-        }
-
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PREVIOUS)) {
-            adapter.add(mSkipPreviousAction);
-        }
-        //adapter.add(mRewindAction);
-        //adapter.add(mFastForwardAction);
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_NEXT)) {
-            adapter.add(mSkipNextAction);
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_REPEAT_MODE)) {
-            adapter.add(mActions.get(R.id.action_repeat));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_SPEED)) {
-            adapter.add(mActions.get(R.id.action_video_speed));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PIP)) {
-            adapter.add(mActions.get(R.id.action_pip));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SCREEN_DIMMING)) {
-            adapter.add(mActions.get(R.id.action_screen_dimming));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CHAT)) {
-            adapter.add(mActions.get(R.id.action_chat));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEARCH)) {
-            adapter.add(mActions.get(R.id.action_search));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SHARE)) {
-            adapter.add(mActions.get(R.id.action_share));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEEK_INTERVAL)) {
-            adapter.add(mActions.get(R.id.action_seek_interval));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_ZOOM)) {
-            adapter.add(mActions.get(R.id.action_video_zoom));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_ROTATE)) {
-            adapter.add(mActions.get(R.id.action_rotate));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_FLIP)) {
-            adapter.add(mActions.get(R.id.action_flip));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SOUND_OFF)) {
-            adapter.add(mActions.get(R.id.action_sound_off));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_AFR)) {
-            adapter.add(mActions.get(R.id.action_afr));
-        }
+        super.onCreatePrimaryActions(adapter);
+        adapter.add(mUpNextAction);
+        adapter.add(mActions.get(R.id.action_repeat));
+        adapter.add(mActions.get(R.id.lb_control_closed_captioning));
+        adapter.add(mActions.get(R.id.lb_control_high_quality));
+        adapter.add(mMoreAction);
     }
 
+    /** Klio: the starred options (left pill), then like, dislike, save to playlist and the channel (right pill). */
     @Override
     protected void onCreateSecondaryActions(ArrayObjectAdapter adapter) {
         // Does nothing
         super.onCreateSecondaryActions(adapter);
+        addKlioSecondary(adapter);
+    }
 
-        // MAX: 7 items. But with custom modification it supports more.
-        // Origin: {@link androidx.leanback.widget.ControlBarPresenter#MAX_CONTROLS}
-        // Custom mod: {@link com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.ControlBarPresenter#MAX_CONTROLS}
+    private void addKlioSecondary(ArrayObjectAdapter adapter) {
+        for (Action a : getKlioFavoriteActions()) {
+            adapter.add(a);
+        }
+        adapter.add(mActions.get(R.id.action_thumbs_up));
+        adapter.add(mActions.get(R.id.action_thumbs_down));
+        adapter.add(mActions.get(R.id.action_playlist_add));
+        adapter.add(mActions.get(R.id.action_channel));
+    }
 
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_HIGH_QUALITY)) {
-            adapter.add(mActions.get(R.id.lb_control_high_quality));
+    /** Klio: how many of the secondary buttons are favorites (the left pill). */
+    public int getKlioFavoriteCount() {
+        return getKlioFavoriteActions().size();
+    }
+
+    /** Klio: the options the More panel offers (all but the fixed buttons), in its order. */
+    public java.util.List<Action> getKlioMoreActions() {
+        java.util.List<Action> list = new java.util.ArrayList<>();
+        list.add(mSkipPreviousAction);
+        list.add(mSkipNextAction);
+        int[] ids = {
+                R.id.action_video_speed, R.id.action_pip, R.id.action_playback_queue, R.id.action_subscribe,
+                R.id.action_chat, R.id.action_search, R.id.action_info, R.id.action_video_stats,
+                R.id.action_screen_dimming, R.id.action_sound_off, R.id.action_video_zoom, R.id.action_rotate,
+                R.id.action_flip, R.id.action_afr, R.id.action_content_block, R.id.action_seek_interval,
+                R.id.action_share
+        };
+        for (int id : ids) {
+            Action a = mActions.get(id);
+            if (a != null) list.add(a);
         }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_OPEN_CHANNEL)) {
-            adapter.add(mActions.get(R.id.action_channel));
+        return list;
+    }
+
+    private java.util.List<Action> getKlioFavoriteActions() {
+        java.util.List<Action> result = new java.util.ArrayList<>();
+        java.util.List<Action> all = getKlioMoreActions();
+        for (String key : com.liskovsoft.smartyoutubetv2.tv.lumen.KlioFavorites.get(getContext())) {
+            for (Action a : all) {
+                if (key.equals(com.liskovsoft.smartyoutubetv2.tv.lumen.KlioFavorites.key(getContext(), a))) {
+                    result.add(a);
+                    break;
+                }
+            }
         }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_LIKE)) {
-            adapter.add(mActions.get(R.id.action_thumbs_up));
+        return result;
+    }
+
+    /** Klio: the favorites changed in the More panel — rebuild the pill. */
+    public void refreshKlioFavorites() {
+        PlaybackControlsRow row = getControlsRow();
+        if (row == null || !(row.getSecondaryActionsAdapter() instanceof ArrayObjectAdapter)) {
+            return;
         }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_DISLIKE)) {
-            adapter.add(mActions.get(R.id.action_thumbs_down));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBTITLES)) {
-            adapter.add(mActions.get(R.id.lb_control_closed_captioning));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_ADD_TO_PLAYLIST)) {
-            adapter.add(mActions.get(R.id.action_playlist_add));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBSCRIBE)) {
-            adapter.add(mActions.get(R.id.action_subscribe));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_INFO)) {
-            adapter.add(mActions.get(R.id.action_info));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAYBACK_QUEUE)) {
-            adapter.add(mActions.get(R.id.action_playback_queue));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CONTENT_BLOCK)) {
-            adapter.add(mActions.get(R.id.action_content_block));
-        }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_STATS)) {
-            adapter.add(mActions.get(R.id.action_video_stats));
-        }
+        ArrayObjectAdapter adapter = (ArrayObjectAdapter) row.getSecondaryActionsAdapter();
+        adapter.clear();
+        addKlioSecondary(adapter);
+        // The channel button is bound anew: load its picture again (otherwise it stays blank).
+        setChannelIcon(mChannelIconUrl);
+    }
+
+    /** Klio: an option picked in the More panel or the favorites pill (as if its button was pressed). */
+    public void performKlioAction(Action action) {
+        onActionClicked(action);
+    }
+
+    public void setKlioHandlers(Runnable onUpNext, Runnable onMore) {
+        mOnUpNext = onUpNext;
+        mOnMore = onMore;
+    }
+
+    public boolean isKlioLive() {
+        return mLiveShown;
     }
 
     @Override
@@ -325,6 +326,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     }
 
     public void setChannelIcon(String iconUrl) {
+        mChannelIconUrl = iconUrl;
         ChannelAction channelAction = (ChannelAction) mActions.get(R.id.action_channel);
 
         if (channelAction == null) {
@@ -386,11 +388,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         return result;
     }
 
-    /** Klio: the Live button is there while a live stream plays (after ⟲ ▶ ⟳). */
+    /** Klio: the Live button is there while a live stream plays (right after ▶). */
     public void setLive(boolean live) {
         if (live == mLiveShown) return;
         mLiveShown = live;
-        if (live) addPrimaryAction(mLiveAction, 3); else removePrimaryAction(mLiveAction);
+        if (live) addPrimaryAction(mLiveAction, 1); else removePrimaryAction(mLiveAction);
     }
 
     private boolean dispatchAction(Action action) {
@@ -414,6 +416,12 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
             handled = true;
         } else if (action == mFastForwardAction) {
             fastForward();
+            handled = true;
+        } else if (action == mUpNextAction) {
+            if (mOnUpNext != null) mOnUpNext.run();
+            handled = true;
+        } else if (action == mMoreAction) {
+            if (mOnMore != null) mOnMore.run();
             handled = true;
         } else if (mActions.containsKey((int) action.getId())) {
             mActionListener.onAction((int) action.getId(), getActionIndex(action));

@@ -2,4 +2,8 @@
 <resources>
     <!-- Klio: jump to the live edge of a live stream -->
     <item name="action_klio_live" type="id" />
+    <!-- Klio: Up next (the suggestions under the video) -->
+    <item name="action_klio_upnext" type="id" />
+    <!-- Klio: the More panel (every other player option, favorites) -->
+    <item name="action_klio_more" type="id" />
 </resources>
