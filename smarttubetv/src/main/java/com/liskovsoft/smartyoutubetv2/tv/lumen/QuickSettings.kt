@@ -378,7 +378,7 @@ class PlayerQuick private constructor(private val view: ComposeView, private val
     companion object {
         @JvmStatic
         fun attach(activity: ComponentActivity, root: View): PlayerQuick? {
-            if (LumenPrefs.design(activity) == Design.CLASSIC) return null
+            if (LumenPrefs.design(activity) == Design.CLASSIC || KlioMode.mobile) return null
             val group = root as? FrameLayout ?: return null
             Quick.load(activity)
             Quick.applyWindow(activity)

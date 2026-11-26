@@ -1,5 +1,9 @@
 package com.liskovsoft.smartyoutubetv2.tv.lumen
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.view.KeyEvent
@@ -202,6 +206,29 @@ fun Focusable(
                     }
                     ok && k.action == KeyEvent.ACTION_UP -> { if (!longFired) { FocusGate.byClick(); LastOpened.req = me; onClick() }; longFired = false; true }
                     else -> false
+                }
+            }
+            // Touch (the phone build, or a TV with a touchscreen): a tap focuses and opens, a long press is the long OK.
+            // A touch that moves (a swipe through a row or page) is never a tap.
+            .pointerInput(onClick, onLongClick) {
+                val long = onLongClick
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var moved = false
+                    var lifted = false
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop || c.isConsumed) moved = true
+                            if (!c.pressed) { lifted = true; break }
+                        }
+                    }
+                    if (lifted) {
+                        if (!moved) { runCatching { me.requestFocus() }; FocusGate.byClick(); LastOpened.req = me; onClick() }
+                    } else if (!moved && long != null) {
+                        long()
+                        do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
+                    }
                 }
             }
             .focusRequester(me)

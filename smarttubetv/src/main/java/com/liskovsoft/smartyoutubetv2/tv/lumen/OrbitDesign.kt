@@ -117,7 +117,7 @@ private fun OrbitTabs(current: FocusRequester) {
         }
         Spacer(Modifier.weight(1f))
         Clock()
-        RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
+        if (!KlioMode.mobile) RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
         if (cfg.topAvatar) { Spacer(Modifier.width(12.dp)); ProfileButton(40.dp) }
     }
 }

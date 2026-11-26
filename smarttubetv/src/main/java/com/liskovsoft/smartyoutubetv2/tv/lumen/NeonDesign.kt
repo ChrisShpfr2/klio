@@ -112,7 +112,7 @@ private fun NeonTopRight() {
         Spacer(Modifier.weight(1f))
         if (cfg.topSearch) { RoundIcon(LumenIcons.Search) { s.go(Page.SEARCH) }; Spacer(Modifier.width(10.dp)) }
         if (cfg.topBell) { RoundIcon(LumenIcons.Bell) { s.go(Page.SUBSCRIPTIONS) }; Spacer(Modifier.width(12.dp)) }
-        RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
+        if (!KlioMode.mobile) RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
         if (cfg.topAvatar) { Spacer(Modifier.width(12.dp)); ProfileButton(42.dp) }
     }
 }

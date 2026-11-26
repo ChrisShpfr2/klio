@@ -189,15 +189,24 @@ android {
     // NOTE: The main goal of prefixing a flavor is to group flavors' folders together
     productFlavors {
         stbeta {
+            buildConfigField "boolean", "KLIO_MOBILE", "false"
+            manifestPlaceholders.klioQuickService = "true"
             applicationId "app.lumentv.beta"
             targetSdkVersion project.properties.compileSdkVersion
         }
         ststable {
+            buildConfigField "boolean", "KLIO_MOBILE", "false"
+            manifestPlaceholders.klioQuickService = "true"
             applicationId "app.lumentv.stable"
             targetSdkVersion project.properties.compileSdkVersion
         }
         stfdroid {
-            applicationId "app.lumentv.tv" + (project.hasProperty("klioTest") ? ".icontest" : "") // klioTest: a throwaway copy for launcher tests
+            // klioTest: a throwaway copy for launcher tests. klioMobile: the phone build (no quick settings service, no
+            // leanback requirement — klioQuickService doubles as "is the TV build" in the manifest —
+            // no BTC window, no self-update), installed beside the TV app.
+            applicationId "app.lumentv.tv" + (project.hasProperty("klioTest") ? ".icontest" : "") + (project.hasProperty("klioMobile") ? ".mobile" : "")
+            buildConfigField "boolean", "KLIO_MOBILE", project.hasProperty("klioMobile") ? "true" : "false"
+            manifestPlaceholders.klioQuickService = project.hasProperty("klioMobile") ? "false" : "true"
             minSdkVersion 21
             targetSdkVersion project.properties.compileSdkVersion
 

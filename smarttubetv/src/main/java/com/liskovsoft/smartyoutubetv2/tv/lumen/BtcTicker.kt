@@ -82,6 +82,7 @@ object BtcTicker {
 
     fun load(c: Context) {
         if (loaded) return; loaded = true
+        if (KlioMode.mobile) return // no BTC window on the phone
         val s = p(c)
         on = s.getBoolean("btc_on", false)
         size = runCatching { TickerSize.valueOf(s.getString("btc_size", null)!!) }.getOrDefault(TickerSize.M)

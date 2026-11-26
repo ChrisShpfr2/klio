@@ -70,7 +70,7 @@ fun SettingsPage() {
             // Section tabs: landing on one shows it; coming back from the right lands on the one you were in.
             val fm = androidx.compose.ui.platform.LocalFocusManager.current
             LazyColumn(Modifier.width(230.dp).fillMaxHeight().loopFocus(true).menuEnter(current), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
-                items(Section.values().toList()) { sec ->
+                items(Section.values().filter { !(KlioMode.mobile && it == Section.TV) }) { sec ->
                     Focusable(
                         (if (sec == section) Modifier.focusRequester(current) else Modifier).fillMaxWidth(),
                         selectOnFocus = sec != section,

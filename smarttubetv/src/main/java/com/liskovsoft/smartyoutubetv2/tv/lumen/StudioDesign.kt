@@ -109,7 +109,7 @@ private fun StudioRail(current: FocusRequester) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Focusable(onClick = { s.quickOpen = true }) { f ->
+        if (!KlioMode.mobile) Focusable(onClick = { s.quickOpen = true }) { f ->
             Box(Modifier.size(46.dp, 38.dp).clip(RoundedCornerShape(12.dp)).background(if (f) Color(0x33FFFFFF) else Color.Transparent), contentAlignment = Alignment.Center) { Icon(LumenIcons.Sliders, 20.dp, t.text) }
         }
     }

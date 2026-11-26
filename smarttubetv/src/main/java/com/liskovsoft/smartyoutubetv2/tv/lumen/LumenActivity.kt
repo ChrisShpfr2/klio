@@ -188,7 +188,7 @@ class LumenActivity : ComponentActivity() {
         KlioPlayerDefaults.apply(this)
         KlioPlayerDefaults.best4k(this)
         // Quick settings in every app: switched on again if the TV turned the service off.
-        LumenQuickService.keepOn(this)
+        if (!KlioMode.mobile) LumenQuickService.keepOn(this)
         BtcTicker.load(this)
         state = LumenState(this)
         current = this
@@ -398,7 +398,7 @@ class LumenActivity : ComponentActivity() {
             if (signed != lastSigned || accs != lastAccounts) { accountChanged(); return }
             if (LumenPrefs.design(this) != state.design) state.design = LumenPrefs.design(this)
             // A newer Klio on GitHub? (at most every three hours; downloads it, then asks)
-            lifecycleScope.launch { KlioUpdater.check(this@LumenActivity) }
+            if (!KlioMode.mobile) lifecycleScope.launch { KlioUpdater.check(this@LumenActivity) }
             if (state.design == Design.CLASSIC) openClassic()
         }
     }
@@ -421,7 +421,7 @@ class LumenActivity : ComponentActivity() {
         }
         // ≡ (Menu) opens and closes the quick settings (Info / Guide too, for remotes without ≡); Back closes them first.
         if (event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_INFO || event.keyCode == KeyEvent.KEYCODE_GUIDE) {
-            if (event.action == KeyEvent.ACTION_UP) state.quickOpen = !state.quickOpen
+            if (event.action == KeyEvent.ACTION_UP && !KlioMode.mobile) state.quickOpen = !state.quickOpen
             return true
         }
         if (state.profilesOpen && event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -560,7 +560,7 @@ private fun LumenRootInner(state: LumenState) {
             // The BTC price window (drawn here when the quick-settings service, which shows it over every app, is off).
             if (BtcTicker.on && LumenQuickService.instance == null) Box(Modifier.fillMaxSize().padding(top = 92.dp, end = 24.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) { BtcTickerCard() }
             BrightnessLayer()
-            QuickSettingsPanel(state.quickOpen) { state.quickOpen = false }
+            if (!KlioMode.mobile) QuickSettingsPanel(state.quickOpen) { state.quickOpen = false }
         }
     }
 }

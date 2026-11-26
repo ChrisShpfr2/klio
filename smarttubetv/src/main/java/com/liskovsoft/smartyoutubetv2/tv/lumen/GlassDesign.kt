@@ -294,7 +294,8 @@ fun SideItem(label: String, icon: ImageVector, selected: Boolean, compact: Boole
 @Composable
 fun QuickSideItem(label: String, compact: Boolean = false) {
     val s = LocalState.current
-    SideItem(label, LumenIcons.Sliders, false, compact, menu = false) { s.quickOpen = true }
+    // No quick settings on the phone.
+    if (!KlioMode.mobile) SideItem(label, LumenIcons.Sliders, false, compact, menu = false) { s.quickOpen = true }
 }
 
 @Composable
@@ -329,7 +330,7 @@ private fun GlassTopBar(current: FocusRequester, onUp: () -> Unit) {
         Clock()
         if (cfg.topSearch) { RoundIcon(LumenIcons.Search) { s.go(Page.SEARCH) }; Spacer(Modifier.width(10.dp)) }
         if (cfg.topBell) { RoundIcon(LumenIcons.Bell) { s.go(Page.SUBSCRIPTIONS) }; Spacer(Modifier.width(12.dp)) }
-        RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
+        if (!KlioMode.mobile) RoundIcon(LumenIcons.Sliders) { s.quickOpen = true }
         if (cfg.topAvatar) { Spacer(Modifier.width(12.dp)); ProfileButton(40.dp) }
     }
 }

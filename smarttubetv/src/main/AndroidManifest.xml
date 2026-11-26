@@ -42,7 +42,7 @@
         android:required="false" />
     <uses-feature
         android:name="android.software.leanback"
-        android:required="true" />
+        android:required="${klioQuickService}" />
 
     <!-- android:usesCleartextTraffic - allow HTTP traffic -->
     <!-- Alt cleartext options: https://stackoverflow.com/questions/45940861/android-8-cleartext-http-traffic-not-permitted -->
@@ -199,6 +199,7 @@
             android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.LumenQuickService"
             android:label="@string/lumen_quick_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:enabled="${klioQuickService}"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
