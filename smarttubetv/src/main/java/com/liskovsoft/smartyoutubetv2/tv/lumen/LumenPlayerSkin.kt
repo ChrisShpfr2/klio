@@ -30,7 +30,10 @@ object LumenPlayerSkin {
         // The controls appear (focus comes into the bar from elsewhere): focus on play / pause, between ⟲ and ⟳ —
         // not on the button pill above the progress line.
         root.viewTreeObserver.addOnGlobalFocusChangeListener { old, now ->
-            if (ids.row != 0 && inside(now, ids.row) && !inside(old, ids.row) && !inside(now, ids.primary)) root.post { runCatching { focusPlay(root, ids) } }
+            // Only while the bar is really on screen: when a video starts, Leanback puts focus into the hidden bar,
+            // and moving it there showed play / pause's label on its own at the bottom left.
+            if (ids.row != 0 && inside(now, ids.row) && !inside(old, ids.row) && !inside(now, ids.primary) && visible(root.findViewById(ids.row)))
+                root.post { runCatching { focusPlay(root, ids) } }
         }
     }
 
@@ -49,6 +52,15 @@ object LumenPlayerSkin {
             val t = cfg.apply(themeFor(LumenPrefs.design(a)))
             android.graphics.Color.argb((t.accent.alpha * 255).toInt(), (t.accent.red * 255).toInt(), (t.accent.green * 255).toInt(), (t.accent.blue * 255).toInt())
         }.getOrDefault(0xFFFF3B3B.toInt())
+    }
+
+    /** On screen and not faded out (Leanback hides the controls by fading their parents). */
+    private fun visible(v: View?): Boolean {
+        if (v == null || !v.isShown) return false
+        var a = 1f
+        var p: View? = v
+        while (p != null) { a *= p.alpha; p = p.parent as? View }
+        return a > 0.9f
     }
 
     private fun inside(v: View?, id: Int): Boolean {

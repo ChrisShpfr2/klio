@@ -637,14 +637,13 @@ private fun LazyListScope.tvSection() {
                 },
                 if (on) "On" else "Off",
                 onClick = {
-                    // With the one-time permission Klio switches the service itself; without it, the TV's settings.
-                    if (can) { LumenQuickService.want(ctx, !on); LumenQuickService.setEnabled(ctx, !on) }
-                    else LumenQuickService.openSettings(ctx)
-                    tick++
+                    // With the one-time permission Klio switches the service itself; without it, the setup below.
+                    if (can) { LumenQuickService.want(ctx, !on); LumenQuickService.setEnabled(ctx, !on); tick++ }
+                    else { LumenQuickService.openSettings(ctx); tick++ }
                 },
             )
             ChoiceRow("Opens with", "≡ twice: apps keep their own ≡ (the first press). ≡ once: quickest, but apps no longer get ≡. Hold Home: instead of Fire TV's own menu.", GlobalTrigger.values(), trig) { trig = it; prefs.edit().putString("global_trigger", it.key).apply() }
-            T("Fire OS doesn't let apps add to its own quick settings, so Klio adds its own panel over any app: brightness and night tint for the whole TV, volume, play/pause, sleep timer, Klio and Fire TV settings. It runs as an accessibility service: it only watches for its shortcut and uses the arrow keys while the panel is open — nothing is recorded or sent anywhere. One-time step per TV (from a computer on the same network, with adb):  ${LumenQuickService.grantCommand(ctx)}  — after that this switch turns it on and off, and Klio keeps it on.", 12.sp, t.textDim, maxLines = 8, modifier = Modifier.padding(6.dp))
+            T("Fire OS doesn't let apps add to its own quick settings, so Klio adds its own panel over any app: brightness and night tint for the whole TV, volume, play/pause, sleep timer, Klio and Fire TV settings. It runs as an accessibility service: it only watches for its shortcut and uses the arrow keys while the panel is open — nothing is recorded or sent anywhere. One-time setup per TV, from a computer on the same network with adb (Fire OS doesn't let an app do it itself):  ${LumenQuickService.grantCommand(ctx)}. After that this switch turns it on and off, and Klio keeps it on.", 12.sp, t.textDim, maxLines = 8, modifier = Modifier.padding(6.dp))
             Heading("BTC PRICE WINDOW")
             SwitchRow("BTCUSDT.P price", "A small glass window at the top right with Binance's BTC perpetual price, the 24 h change and the last hour — over Klio and every app (with quick settings everywhere on). Also in the quick settings.", BtcTicker.on) { BtcTicker.setOn(ctx, it) }
             ChoiceRow("Shows", "The price and its 24 h change, with or without the last hour as a chart", TickerStyle.values(), BtcTicker.style) { BtcTicker.setStyle(ctx, it) }
