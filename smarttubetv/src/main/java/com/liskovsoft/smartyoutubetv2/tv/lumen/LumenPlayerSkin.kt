@@ -11,7 +11,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.SeekBar
 
 /**
  * Klio's player (the mockups): SmartTube's control row as liquid glass. Above the progress, two glass pills (the
- * favorites from the More panel on the left; like, dislike, save and the channel on the right); below it ▶ and the time
+ * favorites from the More panel on the left; like, dislike, comments, save and the channel on the right); below it ▶ and the time
  * pill on the left, Up next in the middle, autoplay, subtitles, quality and More on the right, each a glass circle.
  * The title, quality and clock at the top and the big ▶ while paused are KlioHud's. Only the look changes; every
  * SmartTube button and feature stays (the rest are in the More panel).
@@ -97,7 +97,7 @@ object LumenPlayerSkin {
         bar(root, ids.secondary)?.let { b ->
             if (b.getTag(TAG_KEY) == null) {
                 b.setTag(TAG_KEY, true)
-                b.background = GroupPills(b, 4, u)
+                b.background = GroupPills(b, 5, u)
                 b.setPadding((4 * u).toInt(), (5 * u).toInt(), (4 * u).toInt(), (5 * u).toInt())
             }
             eachButton(b, ids.button) { v -> if (v.getTag(TAG_KEY) != "bubble") { v.setTag(TAG_KEY, "bubble"); v.background = bubble(u) } }

@@ -164,7 +164,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         adapter.add(mMoreAction);
     }
 
-    /** Klio: the starred options (left pill), then like, dislike, save to playlist and the channel (right pill). */
+    /** Klio: the starred options (left pill), then like, dislike, comments, save to playlist and the channel (right pill). */
     @Override
     protected void onCreateSecondaryActions(ArrayObjectAdapter adapter) {
         // Does nothing
@@ -178,6 +178,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         }
         adapter.add(mActions.get(R.id.action_thumbs_up));
         adapter.add(mActions.get(R.id.action_thumbs_down));
+        adapter.add(mActions.get(R.id.action_chat)); // comments (live chat during a live stream)
         adapter.add(mActions.get(R.id.action_playlist_add));
         adapter.add(mActions.get(R.id.action_channel));
     }
@@ -194,7 +195,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         list.add(mSkipNextAction);
         int[] ids = {
                 R.id.action_video_speed, R.id.action_pip, R.id.action_playback_queue, R.id.action_subscribe,
-                R.id.action_chat, R.id.action_search, R.id.action_info, R.id.action_video_stats,
+                R.id.action_search, R.id.action_info, R.id.action_video_stats,
                 R.id.action_screen_dimming, R.id.action_sound_off, R.id.action_video_zoom, R.id.action_rotate,
                 R.id.action_flip, R.id.action_afr, R.id.action_content_block, R.id.action_seek_interval,
                 R.id.action_share

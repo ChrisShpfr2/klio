@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -152,7 +153,10 @@ object KlioUpdater {
     }
 }
 
-/** "Klio 1.5 is ready": Install now / Later, over the page (Back = Later). */
+/**
+ * "Klio 1.5 is ready": Install now / Later, over the page. Focus can't leave it (the arrows stay on the two buttons,
+ * Back does nothing, and focus is pulled back if anything behind takes it): only Install now or Later close it.
+ */
 @Composable
 fun UpdatePrompt() {
     val t = LocalLumen.current
@@ -161,13 +165,19 @@ fun UpdatePrompt() {
     AnimatedVisibility(KlioUpdater.prompt && u != null, enter = fadeIn(), exit = fadeOut()) {
         val first = remember { FocusRequester() }
         DisposableEffect(Unit) { FocusGate.panelOpen = true; onDispose { FocusGate.panelOpen = false } }
-        LaunchedEffect(Unit) { kotlinx.coroutines.delay(150); runCatching { first.requestFocus() } }
+        var inside by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(150); runCatching { first.requestFocus() }
+            while (true) { kotlinx.coroutines.delay(400); if (!inside) runCatching { first.requestFocus() } }
+        }
         Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.width(560.dp).clip(RoundedCornerShape(28.dp)).background(t.surface.copy(alpha = 0.96f))
                     .background(Brush.verticalGradient(listOf(Color(0x24FFFFFF), Color(0x08FFFFFF))))
                     .border(1.5.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 36.dp, vertical = 30.dp),
+                    .padding(horizontal = 36.dp, vertical = 30.dp)
+                    .onFocusChanged { inside = it.hasFocus }
+                    .trapFocus(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 KlioMark(44.dp, glow = true)
@@ -179,7 +189,7 @@ fun UpdatePrompt() {
                 T("You're on ${KlioUpdater.currentName}", 12.sp, t.textDim)
                 KlioUpdater.status?.takeIf { it.startsWith("Allow") }?.let { T(it, 13.sp, t.accent, FontWeight.Medium, modifier = Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.height(22.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.loopFocus(vertical = false), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pill("Install now", true, Modifier.focusRequester(first), icon = LumenIcons.Play) { KlioUpdater.install(ctx) }
                     Pill("Later", false) { KlioUpdater.prompt = false }
                 }

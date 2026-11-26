@@ -412,13 +412,16 @@ class LumenActivity : ComponentActivity() {
         if (!::state.isInitialized) return super.dispatchKeyEvent(event)
         lastKeyAt = System.currentTimeMillis()
         if (state.switching != null) return true
+        // The update pop-up keeps every key until Install now or Later is picked: no Back, no ≡, nothing behind it.
+        if (KlioUpdater.prompt && KlioUpdater.ready != null && !state.welcome) {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_INFO ||
+                event.keyCode == KeyEvent.KEYCODE_GUIDE || event.keyCode == KeyEvent.KEYCODE_HOME) return true
+            if (state.quickOpen) state.quickOpen = false
+            return super.dispatchKeyEvent(event)
+        }
         // ≡ (Menu) opens and closes the quick settings (Info / Guide too, for remotes without ≡); Back closes them first.
         if (event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_INFO || event.keyCode == KeyEvent.KEYCODE_GUIDE) {
             if (event.action == KeyEvent.ACTION_UP) state.quickOpen = !state.quickOpen
-            return true
-        }
-        if (KlioUpdater.prompt && event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) KlioUpdater.prompt = false
             return true
         }
         if (state.profilesOpen && event.keyCode == KeyEvent.KEYCODE_BACK) {

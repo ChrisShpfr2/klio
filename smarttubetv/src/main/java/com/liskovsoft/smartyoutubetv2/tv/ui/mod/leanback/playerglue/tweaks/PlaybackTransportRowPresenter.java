@@ -924,14 +924,14 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         mPlaybackControlsPresenter = new ControlBarPresenter(com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_control_bar);
         mPlaybackControlsPresenter.setDefaultFocusToMiddle(false);
         // Klio: the bar starts on play/pause (left); Up next sits in the middle, autoplay, subtitles, quality and More
-        // at the right. Above the progress: the favorites pill on the left, like / dislike / playlist / channel right.
+        // at the right. Above the progress: the favorites pill on the left, like / dislike / comments / playlist / channel right.
         mPlaybackControlsPresenter.setFirstFocusIndex(0);
         mPlaybackControlsPresenter.setKlioGroups(5, 4);
         mPlaybackControlsPresenter.setFocusRecovery(true);
         mSecondaryControlsPresenter = new ControlBarPresenter(com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_control_bar);
         mSecondaryControlsPresenter.setDefaultFocusToMiddle(false);
         mSecondaryControlsPresenter.setFocusRecovery(true);
-        mSecondaryControlsPresenter.setKlioGroups(-1, 4);
+        mSecondaryControlsPresenter.setKlioGroups(-1, 5);
 
         mPlaybackControlsPresenter.setOnControlSelectedListener(mOnControlSelectedListener);
         mSecondaryControlsPresenter.setOnControlSelectedListener(mOnControlSelectedListener);

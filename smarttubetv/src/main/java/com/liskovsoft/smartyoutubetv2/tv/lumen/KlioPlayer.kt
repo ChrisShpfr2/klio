@@ -94,7 +94,7 @@ object KlioFavorites {
 private val NAMES = mapOf(
     "lb_control_skip_previous" to "Previous", "lb_control_skip_next" to "Next video", "action_video_speed" to "Speed",
     "action_pip" to "Minimize", "action_playback_queue" to "Queue", "action_subscribe" to "Subscribe",
-    "action_chat" to "Live chat", "action_search" to "Search", "action_info" to "Video info", "action_video_stats" to "Stats",
+    "action_chat" to "Comments", "action_search" to "Search", "action_info" to "Video info", "action_video_stats" to "Stats",
     "action_screen_dimming" to "Screen off", "action_sound_off" to "Sound off", "action_video_zoom" to "Zoom",
     "action_rotate" to "Rotate", "action_flip" to "Flip", "action_afr" to "Frame rate", "action_content_block" to "Skip sponsors",
     "action_seek_interval" to "Seek step", "action_share" to "Share",
@@ -164,7 +164,7 @@ object KlioHud {
                     Box(Modifier.fillMaxWidth().height(200.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
                     Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 30.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
-                            T(v.getTitleFull() ?: v.getTitle() ?: "", 26.sp, Color.White, FontWeight.Bold, maxLines = 2, lineHeight = 31.sp)
+                            T(v.getTitleFull() ?: v.getTitle() ?: "", 22.sp, Color.White, FontWeight.Bold, maxLines = 2, lineHeight = 27.sp)
                             Spacer(Modifier.height(10.dp))
                             val parts = listOfNotNull(
                                 v.author?.takeIf { it.isNotBlank() },
@@ -188,10 +188,9 @@ object KlioHud {
                         }
                     }
                     if (paused) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(140.dp).border(4.dp, Color.White.copy(alpha = 0.85f), CircleShape).padding(8.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(124.dp).glass(CircleShape), contentAlignment = Alignment.Center) {
-                                Image(LumenIcons.Play, null, Modifier.padding(start = 6.dp).size(52.dp), colorFilter = ColorFilter.tint(Color.White))
-                            }
+                        // One frosted glass circle with a hairline rim (no outer ring), as in the mockup.
+                        Box(Modifier.size(84.dp).glass(CircleShape), contentAlignment = Alignment.Center) {
+                            Image(LumenIcons.Play, null, Modifier.padding(start = 4.dp).size(34.dp), colorFilter = ColorFilter.tint(Color.White))
                         }
                     }
                 }
@@ -210,8 +209,8 @@ object KlioHud {
 
     @Composable
     private fun Chip(text: String, weight: FontWeight) {
-        Box(Modifier.height(34.dp).glass(RoundedCornerShape(50)).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            T(text, 14.sp, Color.White, weight)
+        Box(Modifier.height(30.dp).glass(RoundedCornerShape(50)).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
+            T(text, 13.sp, Color.White, weight)
         }
     }
 }

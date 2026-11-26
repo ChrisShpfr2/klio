@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Klio: the player's buttons about a fifth smaller than Leanback's (90 × 64 / 48 / 32 icons). -->
+    <dimen name="lb_control_button_diameter">72dp</dimen>
+    <dimen name="lb_control_button_height">52dp</dimen>
+    <dimen name="lb_control_button_secondary_diameter">40dp</dimen>
+    <dimen name="lb_control_button_secondary_height">40dp</dimen>
+    <dimen name="lb_control_icon_height">26dp</dimen>
+    <dimen name="lb_control_icon_width">26dp</dimen>
+</resources>
