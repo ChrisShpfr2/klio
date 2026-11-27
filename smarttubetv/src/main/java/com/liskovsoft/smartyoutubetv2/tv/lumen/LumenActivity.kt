@@ -181,6 +181,8 @@ class LumenActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The phone / tablet build has its own upright interface.
+        if (KlioMode.mobile) { startActivity(android.content.Intent(this, KlioMobileActivity::class.java)); finish(); return }
         if (LumenPrefs.design(this) == Design.CLASSIC) { openClassic(); return }
         if (intent?.getBooleanExtra(EXTRA_SKIP_WELCOME, false) == true) skipWelcome = true
         // The settings of the profile in use (switched elsewhere, e.g. in SmartTube's settings).

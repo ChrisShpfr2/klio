@@ -58,11 +58,14 @@ public class MainApplication extends MultiDexApplication implements Configuratio
     public void onCreate() {
         super.onCreate();
 
-        // Klio phone build: every screen sideways (the TV layout), turning with the phone.
+        // Klio phone build: SmartTube's own screens (player, dialogs, sign-in) sideways, turning with the phone; Klio's
+        // phone interface turns freely (upright on a phone, either way on a tablet).
         if (com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMode.mobile) {
             registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
                 @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
-                    a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    if (!(a instanceof com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMobileActivity)) {
+                        a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    }
                 }
                 @Override public void onActivityStarted(android.app.Activity a) {}
                 @Override public void onActivityResumed(android.app.Activity a) {}
