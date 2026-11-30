@@ -31,7 +31,7 @@ def klioVersionCode = { ->
     try {
         def p = ["git", "rev-list", "--count", "HEAD"].execute(null, rootProject.rootDir)
         p.waitFor()
-        return 3000 + p.text.trim().toInteger()
+        return 3005 + p.text.trim().toInteger() // +5: Nov 30 a test build 3024 went onto the TV
     } catch (ignored) { return 3000 }
 }()
 def klioUpdateToken = { ->

@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the version is 3000 + the number of commits
+          fetch-depth: 0 # the version is 3005 + the number of commits
 
       - uses: actions/setup-java@v4
         with:
@@ -50,7 +50,7 @@ jobs:
       - name: Version
         id: v
         run: |
-          code=$((3000 + $(git rev-list --count HEAD)))
+          code=$((3005 + $(git rev-list --count HEAD)))
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=1.$((code - 3000))" >> "$GITHUB_OUTPUT"
 

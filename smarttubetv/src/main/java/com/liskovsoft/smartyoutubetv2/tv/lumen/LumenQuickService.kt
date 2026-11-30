@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -622,7 +623,8 @@ class LumenQuickService : AccessibilityService() {
         private val DPAD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
         /** Search, voice assist, assist (what TV remotes' mic buttons send). */
         private val VOICE_KEYS = setOf(KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST)
-        var instance: LumenQuickService? = null
+        /** The running service (Compose state: Klio's own BTC window steps aside the moment the service's is there). */
+        var instance: LumenQuickService? by androidx.compose.runtime.mutableStateOf(null)
             private set
 
         /** Whether the user has turned the service on (Settings → Accessibility). */
