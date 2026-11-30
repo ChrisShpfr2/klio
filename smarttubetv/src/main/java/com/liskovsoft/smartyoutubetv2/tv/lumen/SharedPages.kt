@@ -452,12 +452,11 @@ fun SearchResults(q: String, filter: SearchFilter, first: FocusRequester? = null
     val ctx = LocalContext.current
     val key = "search:$q:${filter.name}"
     val f = s.feed(key) { LumenData.search(q, filter.options) }
-    val watched = remember(LumenHistory.tick.intValue) { LumenHistory.ids(ctx) }
+    // YouTube's results exactly as YouTube sends them (no Klio filters, nothing left out), in YouTube's order;
+    // channels among them show as a row on top.
     val all = f.rows.value.flatMap { it.videos }.distinctBy { it.videoId ?: it.playlistId ?: it.channelId ?: it.title }
     val channels = all.filter { it.isChannel }
-    val videos = all.filter { !it.isChannel }.filter { v ->
-        !cfg.searchHideWatched || (v.videoId !in watched && LumenData.progress(v) < 30f)
-    }.let { cfg.keep(it, cap = false, topics = false) }
+    val videos = all.filter { !it.isChannel }
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     // The first result takes focus once it's there (after a search).
     if (takeFocus && first != null && (videos.isNotEmpty() || channels.isNotEmpty())) LaunchedEffect(q, filter, videos.size > 0) {
@@ -479,7 +478,7 @@ fun SearchResults(q: String, filter: SearchFilter, first: FocusRequester? = null
         }
         when {
             videos.isEmpty() && f.loading.value -> item(span = full) { Loading() }
-            videos.isEmpty() -> item(span = full) { Empty(f.error.value ?: if (all.isNotEmpty()) "Only videos you've already watched — or try another filter" else "No results for \"$q\"") }
+            videos.isEmpty() -> item(span = full) { Empty(f.error.value ?: if (channels.isNotEmpty()) "Only channels — or try another filter" else "No results for \"$q\"") }
             else -> items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
                 val v = videos[i]
                 if (i >= videos.size - 8) LaunchedEffect(videos.size) { f.rows.value.lastOrNull()?.let { s.more(key, it) } }
@@ -521,8 +520,8 @@ private fun MicButton(listening: Boolean, onClick: () -> Unit) {
 
 
 /**
- * Watch history: everything you played in Lumen (always recorded, newest first) and YouTube's own history (when it
- * isn't paused for your account), as one gallery — or each on its own.
+ * Watch history: all of it, newest first, as one gallery — YouTube's own history (every device, loading further as you
+ * scroll) with what was played in Klio slotted in ([LumenHistory.merged]).
  */
 @Composable
 fun HistoryPage(style: CardStyle) {
@@ -530,23 +529,12 @@ fun HistoryPage(style: CardStyle) {
     val ctx = LocalContext.current
     val local = remember(LumenHistory.tick.intValue) { LumenHistory.all(ctx) }
     val yt = s.feed("history") { LumenData.history() }
-    var tab by remember { mutableStateOf(0) }
     val ytVideos = yt.rows.value.flatMap { it.videos }
-    val videos = when (tab) {
-        1 -> local
-        2 -> ytVideos
-        else -> (local + ytVideos).distinctBy { it.videoId ?: it.title }
-    }
+    val last = yt.rows.value.lastOrNull()
+    val complete = !yt.loading.value && (last == null || last.group == null || s.hasEnded("history", last))
+    val videos = remember(local, ytVideos, complete) { LumenHistory.merged(ytVideos, local, complete) }
     Column(Modifier.fillMaxSize()) {
-        PageTitle("Watch history", "${local.size} watched in Klio" + if (ytVideos.isNotEmpty()) " · YouTube history included" else "") {
-            if (local.isNotEmpty()) Pill("Clear Klio history", false) { LumenHistory.clear(ctx) }
-        }
-        val current = remember { FocusRequester() }
-        Row(Modifier.padding(start = Space.page, bottom = 12.dp).loopFocus(false).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("Everything", "Watched in Klio", "YouTube history").forEachIndexed { i, label ->
-                Pill(label, tab == i, if (tab == i) Modifier.focusRequester(current) else Modifier, onFocusSelect = tab != i) { tab = i }
-            }
-        }
+        PageTitle("Watch history", if (ytVideos.isNotEmpty()) "Everything you watched, newest first" else "${local.size} watched in Klio")
         val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         LazyVerticalGrid(
             GridCells.Fixed(4), state = grid, modifier = Modifier.weight(1f).upWithinList(grid),
@@ -554,10 +542,10 @@ fun HistoryPage(style: CardStyle) {
             horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             when {
-                videos.isEmpty() && yt.loading.value -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(4) }) { Loading() }
+                ytVideos.isEmpty() && yt.loading.value -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(4) }) { Loading() }
                 videos.isEmpty() -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(4) }) { Empty("What you watch shows up here.") }
                 else -> items(videos.size, key = { i -> (videos[i].videoId ?: "") + i }) { i ->
-                    if (tab != 1 && i >= videos.size - 8) LaunchedEffect(videos.size) { yt.rows.value.lastOrNull()?.let { s.more("history", it) } }
+                    if (i >= videos.size - 12) LaunchedEffect(videos.size) { last?.let { s.more("history", it) } }
                     VideoCard(videos[i], 260.dp, style, onFocus = { s.focused = it }, showMeta = true)
                 }
             }

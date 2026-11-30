@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone build only (-PklioMobile). Play Protect blocks apps installed from a file that declare an accessibility
+     service ("App wurde zum Schutz deines Geräts blockiert"), so the TV-only pieces are taken out here: the quick
+     settings service and the permissions only the TV build uses (overlay, secure settings, TV guide). Installing updates stays: the phone app updates itself from GitHub.. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACTION_MANAGE_OVERLAY_PERMISSION" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.QUICKBOOT_POWERON" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" tools:node="remove" />
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" tools:node="remove" />
+
+    <application>
+        <!-- Klio for phones and tablets: its own screens (feed, watch page, channel, playlist, library, settings). -->
+        <activity
+            android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMobileActivity"
+            android:theme="@style/Theme.Lumen"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation" />
+        <activity
+            android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.KlioOfflinePlayerActivity"
+            android:theme="@style/Theme.Lumen"
+            android:exported="false"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation" />
+        <service android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.LumenQuickService" tools:node="remove" />
+    </application>
+</manifest>

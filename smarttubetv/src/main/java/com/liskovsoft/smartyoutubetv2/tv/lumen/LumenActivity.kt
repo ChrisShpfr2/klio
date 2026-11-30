@@ -140,12 +140,22 @@ class LumenState(private val activity: LumenActivity) {
     fun refreshFeeds(vararg keys: String) { refreshKeys = keys.toList(); keys.forEach { refresh(it) } }
     fun refreshAll() { feeds.values.forEach { it.job?.cancel(); it.job = null; it.rows.value = emptyList(); start(it) } }
 
-    /** Loads the next page of a row in place. */
+    private val moreBusy = HashSet<String>()
+    /** Rows that have no further pages ("key/rowKey"): YouTube sent everything there is. */
+    val ended = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    fun hasEnded(key: String, row: Row?) = row != null && ended["$key/${row.key}"] == true
+
+    /** Loads the next page of a row in place (one page at a time per row). */
     fun more(key: String, row: Row) {
         val f = feeds[key] ?: return
+        val id = "$key/${row.key}"
+        if (ended[id] == true || !moreBusy.add(id)) return
         activity.lifecycleScope.launch {
-            val next = LumenData.more(row) ?: return@launch
-            f.rows.value = f.rows.value.map { if (it.key == row.key) next else it }
+            try {
+                val next = LumenData.more(row)
+                if (next == null || next.videos.size <= row.videos.size) ended[id] = true
+                if (next != null) f.rows.value = f.rows.value.map { if (it.key == row.key) next else it }
+            } finally { moreBusy.remove(id) }
         }
     }
 
@@ -182,7 +192,7 @@ class LumenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The phone / tablet build has its own upright interface.
-        if (KlioMode.mobile) { startActivity(android.content.Intent(this, KlioMobileActivity::class.java)); finish(); return }
+        KlioMobileHooks.home?.let { startActivity(android.content.Intent(this, it)); finish(); return }
         if (LumenPrefs.design(this) == Design.CLASSIC) { openClassic(); return }
         if (intent?.getBooleanExtra(EXTRA_SKIP_WELCOME, false) == true) skipWelcome = true
         // The settings of the profile in use (switched elsewhere, e.g. in SmartTube's settings).

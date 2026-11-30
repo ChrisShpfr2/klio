@@ -306,3 +306,9 @@ dependencies {
 
     implementation 'androidx.work:work-runtime:' + workVersion
 }
+
+// The phone build's own code and manifest changes (src/klioMobile): none of it is in the TV build.
+if (project.hasProperty("klioMobile")) {
+    android.sourceSets.stfdroid.manifest.srcFile 'src/klioMobile/AndroidManifest.xml'
+    android.sourceSets.stfdroid.java.srcDirs += 'src/klioMobile/java'
+}

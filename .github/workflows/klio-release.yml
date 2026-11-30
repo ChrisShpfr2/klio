@@ -1,5 +1,8 @@
-# Every push to main builds Klio and publishes it as a GitHub release; Klio on each TV checks the latest release when
-# it starts (and every few hours) and offers the update.
+# Every push to main builds Klio and publishes it as GitHub releases; Klio checks for its release when it starts (and
+# every few hours) and offers the update.
+#   TVs:    release "v<code>" (marked latest): klio-armeabi-v7a / arm64-v8a / universal.apk. Built only when something
+#           besides the phone-only code (smarttubetv/src/klioMobile) changed, so phone changes don't update the TVs.
+#   Phones: release "m<code>" (never latest): klio-mobile.apk, the -PklioMobile build. Built on every push.
 #
 # Secrets (Settings → Secrets and variables → Actions), set once by the repo owner:
 #   KLIO_DEBUG_KEYSTORE  the signing key, base64 (the same key the installed app was signed with, or updates fail)
@@ -23,7 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,27 +54,56 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=1.$((code - 3000))" >> "$GITHUB_OUTPUT"
 
-      - name: Build
+      - name: What changed
+        id: what
+        run: |
+          before="${{ github.event.before }}"
+          tv=true
+          if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$before" 2>/dev/null; then
+            if ! git diff --name-only "$before" "$GITHUB_SHA" | grep -v '^smarttubetv/src/klioMobile/' | grep -q .; then tv=false; fi
+          fi
+          echo "tv=$tv" >> "$GITHUB_OUTPUT"
+          echo "TV build: $tv"
+
+      - name: Build TV
+        if: steps.what.outputs.tv == 'true'
         env:
           KLIO_VERSION_CODE: ${{ steps.v.outputs.code }}
           KLIO_UPDATE_TOKEN: ${{ secrets.KLIO_UPDATE_TOKEN }}
         run: |
           chmod +x gradlew
           ./gradlew :smarttubetv:assembleStfdroidRelease --console=plain --no-daemon
-
-      - name: Collect APKs
-        run: |
-          mkdir out
+          mkdir -p out
           d=smarttubetv/build/outputs/apk/stfdroid/release
           cp $d/*_armeabi-v7a.apk out/klio-armeabi-v7a.apk
           cp $d/*_arm64-v8a.apk out/klio-arm64-v8a.apk
           cp $d/*_universal.apk out/klio-universal.apk
-          ls -la out
+          rm -rf $d
 
-      - name: Publish release
+      - name: Build phone
+        env:
+          KLIO_VERSION_CODE: ${{ steps.v.outputs.code }}
+          KLIO_UPDATE_TOKEN: ${{ secrets.KLIO_UPDATE_TOKEN }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :smarttubetv:assembleStfdroidRelease -PklioMobile --console=plain --no-daemon
+          mkdir -p phone
+          cp smarttubetv/build/outputs/apk/stfdroid/release/*_universal.apk phone/klio-mobile.apk
+          ls -la out phone || true
+
+      - name: Publish TV release
+        if: steps.what.outputs.tv == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git log -1 --format=%B | sed '/^Co-Authored-By/d' > notes.txt
           gh release create "v${{ steps.v.outputs.code }}" out/*.apk \
             --title "Klio ${{ steps.v.outputs.name }}" --notes-file notes.txt --target "$GITHUB_SHA" --latest
+
+      - name: Publish phone release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git log -1 --format=%B | sed '/^Co-Authored-By/d' > notes.txt
+          gh release create "m${{ steps.v.outputs.code }}" phone/klio-mobile.apk \
+            --title "Klio for phones ${{ steps.v.outputs.name }}" --notes-file notes.txt --target "$GITHUB_SHA" --latest=false

@@ -88,16 +88,26 @@ object KlioUpdater {
     }
 
     private fun fetch(c: Context, manual: Boolean): Update? {
-        val api = "https://api.github.com/repos/${BuildConfig.KLIO_REPO}/releases/latest"
-        val json = JSONObject(get(api, "application/vnd.github+json").use { it.bufferedReader().readText() })
-        val code = json.optString("tag_name").removePrefix("v").toIntOrNull() ?: return null
+        // TVs: the latest release ("v3050"). Phones: the newest phone release ("m3050", never marked latest).
+        val json = if (KlioMode.mobile) {
+            val api = "https://api.github.com/repos/${BuildConfig.KLIO_REPO}/releases?per_page=30"
+            val all = org.json.JSONArray(get(api, "application/vnd.github+json").use { it.bufferedReader().readText() })
+            (0 until all.length()).map { all.getJSONObject(it) }
+                .filter { !it.optBoolean("draft") && it.optString("tag_name").startsWith("m") }
+                .maxByOrNull { it.optString("tag_name").removePrefix("m").toIntOrNull() ?: 0 } ?: return null
+        } else {
+            val api = "https://api.github.com/repos/${BuildConfig.KLIO_REPO}/releases/latest"
+            JSONObject(get(api, "application/vnd.github+json").use { it.bufferedReader().readText() })
+        }
+        val code = json.optString("tag_name").removePrefix("v").removePrefix("m").toIntOrNull() ?: return null
         if (code <= BuildConfig.VERSION_CODE) return null
-        val name = json.optString("name").removePrefix("Klio ").ifBlank { "1.${code - 3000}" }
+        val name = if (KlioMode.mobile) "1.${code - 3000}" else json.optString("name").removePrefix("Klio ").ifBlank { "1.${code - 3000}" }
         val notes = json.optString("body").lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
         // The APK for this TV's processor (Fire TV Stick: armeabi-v7a), else the universal one.
         val assets = json.optJSONArray("assets") ?: return null
         val byName = (0 until assets.length()).map { assets.getJSONObject(it) }.associateBy { it.optString("name") }
-        val asset = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { byName["klio-$it.apk"] } ?: byName["klio-universal.apk"] ?: return null
+        val asset = if (KlioMode.mobile) byName["klio-mobile.apk"] ?: return null
+            else Build.SUPPORTED_ABIS.firstNotNullOfOrNull { byName["klio-$it.apk"] } ?: byName["klio-universal.apk"] ?: return null
         val file = File(c.cacheDir, "klio-update-$code.apk")
         c.cacheDir.listFiles { f -> f.name.startsWith("klio-update-") && f != file }?.forEach { it.delete() }
         if (!file.exists() || file.length() != asset.optLong("size")) {

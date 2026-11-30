@@ -213,20 +213,6 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/lumen_quick_service" />
         </service>
 
-        <!-- Klio for phones and tablets (the phone build): upright feed, tabs, search, downloads; offline player. -->
-        <activity
-            android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMobileActivity"
-            android:theme="@style/Theme.Lumen"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation" />
-        <activity
-            android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.KlioOfflinePlayerActivity"
-            android:theme="@style/Theme.Lumen"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation" />
-
         <!-- Lumen TV's main screen (Glass Hero / Cinematic / Neon Live designs). -->
         <activity
             android:name="com.liskovsoft.smartyoutubetv2.tv.lumen.LumenActivity"

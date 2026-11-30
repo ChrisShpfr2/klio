@@ -67,4 +67,26 @@ object LumenHistory {
         p(c).edit().putString("items", text).apply()
         tick.intValue++
     }
+
+    /**
+     * The whole watch history, newest first: YouTube's (every device, all of it, page by page) with what was played in
+     * Klio but isn't in YouTube's put where it belongs — just before the next video of Klio's list that YouTube has.
+     * Klio's own videos older than everything YouTube sent so far wait until YouTube's history has come in completely
+     * ([ytComplete]). Without YouTube's history (signed out, history paused) it is Klio's list.
+     */
+    fun merged(yt: List<Video>, local: List<Video>, ytComplete: Boolean): List<Video> {
+        if (yt.isEmpty()) return local
+        val ytIds = yt.mapNotNull { it.videoId }.toHashSet()
+        val before = HashMap<String, MutableList<Video>>()
+        var pending = mutableListOf<Video>()
+        for (v in local) {
+            val id = v.videoId ?: continue
+            if (id in ytIds) { if (pending.isNotEmpty()) { before.getOrPut(id) { mutableListOf() } += pending; pending = mutableListOf() } }
+            else pending += v
+        }
+        val out = ArrayList<Video>(yt.size + local.size)
+        for (v in yt) { v.videoId?.let { before.remove(it) }?.let { out += it }; out += v }
+        if (ytComplete) out += pending
+        return out.distinctBy { it.videoId ?: it.title }
+    }
 }

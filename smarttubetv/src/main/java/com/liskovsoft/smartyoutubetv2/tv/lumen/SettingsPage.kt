@@ -661,7 +661,6 @@ private fun LazyListScope.searchSection() {
             SwitchRow("Live dictation", "Show the words as you speak", c.liveDictation) { c.liveDictation = it; c.save() }
             ChoiceRow("Dictation language", "Empty: the TV's language", DictLang.values(), DictLang.values().firstOrNull { it.tag == c.dictationLanguage } ?: DictLang.AUTO) { c.dictationLanguage = it.tag; c.save() }
             SwitchRow("Suggestions while typing", null, c.suggestions) { c.suggestions = it; c.save() }
-            SwitchRow("Leave out what I've watched", "Search results skip videos you've already seen", c.searchHideWatched) { c.searchHideWatched = it; c.save() }
             SettingRow("Clear recent searches", null, null, onClick = { c.recentSearches = ""; c.save() })
             T("On Fire TV: select the search field and hold the voice button on the remote — Fire OS types what you say.", 13.sp, LocalLumen.current.textDim, maxLines = 3, modifier = Modifier.padding(6.dp))
         }

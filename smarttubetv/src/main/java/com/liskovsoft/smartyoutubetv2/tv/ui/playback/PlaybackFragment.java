@@ -111,6 +111,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     /** Lumen TV: the Apple TV-style quick settings (≡) and the brightness layer over the video. */
     private com.liskovsoft.smartyoutubetv2.tv.lumen.PlayerQuick mQuick;
     private com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMore mMore;
+    /** Klio phone build: its own player screen (touch controls, upright watch page) instead of the TV controls. */
+    private com.liskovsoft.smartyoutubetv2.tv.lumen.MobilePlayerUi mMobile;
     private String mSidePeekVideoId;
     private ListRowPresenter mRowPresenter;
     private VideoCardPresenter mCardPresenter;
@@ -178,7 +180,9 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         // ProgressBar.setRootView already called at this moment.
         ProgressBarManager.setup(getProgressBarManager(), (ViewGroup) root);
 
-        if (getActivity() instanceof androidx.activity.ComponentActivity) {
+        if (getActivity() instanceof androidx.activity.ComponentActivity && com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMobileHooks.player != null) {
+            mMobile = com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMobileHooks.player.invoke((androidx.activity.ComponentActivity) getActivity(), (ViewGroup) root, this);
+        } else if (getActivity() instanceof androidx.activity.ComponentActivity) {
             mQuick = com.liskovsoft.smartyoutubetv2.tv.lumen.PlayerQuick.attach((androidx.activity.ComponentActivity) getActivity(), root);
             mSidePeek = com.liskovsoft.smartyoutubetv2.tv.lumen.SidePeek.attach((androidx.activity.ComponentActivity) getActivity(), root,
                     video -> {
@@ -221,6 +225,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     /** Lumen TV: right from the controls into the Side Peek panel. True when the key was used. */
     public boolean onSidePeekKey(android.view.KeyEvent event) {
+        if (mMobile != null) return mMobile.onKey(event);
         // ≡ opens / closes the quick settings; Back closes them.
         if (mQuick != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_MENU) {
             if (event.getAction() == android.view.KeyEvent.ACTION_UP) mQuick.toggle();
@@ -328,6 +333,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     }
 
     public void onDispatchTouchEvent(MotionEvent event) {
+        if (mMobile != null) return; // the phone screen handles touch itself
         if (mDoubleTapPlayerAdapter != null && !isOverlayShown()) {
             boolean handled = mDoubleTapPlayerAdapter.onTouchEvent(event);
 
@@ -1301,6 +1307,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     @Override
     public void showControlsOverlay(boolean runAnimation) {
+        if (mMobile != null) { super.hideControlsOverlay(false); return; } // the phone screen has its own controls
         super.showControlsOverlay(mIsUIAnimationsEnabled);
 
         if (mSidePeek != null) {
