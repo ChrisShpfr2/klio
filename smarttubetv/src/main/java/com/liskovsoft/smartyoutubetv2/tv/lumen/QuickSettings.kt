@@ -133,11 +133,32 @@ object Quick {
         return if (pick === human) "${want.label} subtitles" else "${want.label} subtitles (AI)"
     }
 
-    /** Each new video: the chosen subtitles again (they may take a moment to be listed). */
-    fun applyOnNewVideo(c: Context) {
-        if (subLang.value == SubLang.OFF) return
+    private var subsFor: String? = null
+    private var subsRun = 0
+
+    /**
+     * Each new video: the chosen subtitles again, without touching the quick settings. Its subtitle list arrives a while
+     * after the video starts (slower with YouTube's newer streams), so this waits for it — up to 30 s — applies the
+     * choice, and once more a few seconds later in case the player set its own track meanwhile.
+     */
+    fun applyOnNewVideo(c: Context, videoId: String?) {
+        load(c)
+        if (subLang.value == SubLang.OFF || videoId == null || videoId == subsFor) return
+        subsFor = videoId
+        val run = ++subsRun
         val h = Handler(Looper.getMainLooper())
-        listOf(1500L, 4000L).forEach { d -> h.postDelayed({ runCatching { applySubtitles(c) } }, d) }
+        var tries = 0
+        val step = object : Runnable {
+            override fun run() {
+                if (run != subsRun) return // another video started
+                val listed = runCatching { player(c)?.subtitleFormats }.getOrNull().orEmpty().isNotEmpty()
+                if (listed) {
+                    runCatching { applySubtitles(c) }
+                    h.postDelayed({ if (run == subsRun) runCatching { applySubtitles(c) } }, 3000)
+                } else if (++tries < 30) h.postDelayed(this, 1000)
+            }
+        }
+        h.postDelayed(step, 1000)
     }
 }
 
@@ -213,23 +234,26 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickTile("AI subtitles", if (Quick.aiSubs.value) "Auto & translated" else "Off", LumenIcons.Sparkle, Quick.aiSubs.value, Modifier.weight(1f)) {
-                        Quick.aiSubs.value = !Quick.aiSubs.value; Quick.save(ctx); message = Quick.applySubtitles(ctx)
-                    }
+                // The tiles that apply here, two per row, filled in order (no gaps when one isn't shown, e.g. Profiles
+                // in the player).
+                val tiles = mutableListOf<@Composable (Modifier) -> Unit>()
+                tiles += { m -> QuickTile("AI subtitles", if (Quick.aiSubs.value) "Auto & translated" else "Off", LumenIcons.Sparkle, Quick.aiSubs.value, m) {
+                    Quick.aiSubs.value = !Quick.aiSubs.value; Quick.save(ctx); message = Quick.applySubtitles(ctx)
+                } }
+                tiles += { m ->
                     val sleep = RelaxMode.endsAt
-                    QuickTile("Sleep", if (sleep > 0) "${((sleep - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off", LumenIcons.Moon, sleep > 0, Modifier.weight(1f)) {
+                    QuickTile("Sleep", if (sleep > 0) "${((sleep - System.currentTimeMillis()) / 60000).coerceAtLeast(1)} min" else "Off", LumenIcons.Moon, sleep > 0, m) {
                         message = Sleep.cycle(ctx)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickTile("Design", LumenPrefs.design(ctx).label, LumenIcons.Sparkle, false, Modifier.weight(1f)) {
-                        val all = Design.values().filter { it != Design.CLASSIC }
-                        val next = all[(all.indexOf(LumenPrefs.design(ctx)) + 1) % all.size]
-                        LumenPrefs.setDesign(ctx, next); (ctx as? LumenActivity)?.state?.design = next; message = "Design: ${next.label}"
-                    }
+                tiles += { m -> QuickTile("Design", LumenPrefs.design(ctx).label, LumenIcons.Sparkle, false, m) {
+                    val all = Design.values().filter { it != Design.CLASSIC }
+                    val next = all[(all.indexOf(LumenPrefs.design(ctx)) + 1) % all.size]
+                    LumenPrefs.setDesign(ctx, next); (ctx as? LumenActivity)?.state?.design = next; message = "Design: ${next.label}"
+                } }
+                tiles += { m ->
                     val cfg = LocalConfig.current
-                    QuickTile("Mood", cfg.moodName(), LumenIcons.Sun, false, Modifier.weight(1f)) {
+                    QuickTile("Mood", cfg.moodName(), LumenIcons.Sun, false, m) {
                         // The built-in moods, then yours, in a circle.
                         val keys = Mood.values().map { "m:" + it.name } + cfg.moods().map { "c:" + it.id }
                         val now = if (cfg.customMood.isNotBlank()) "c:" + cfg.customMood else "m:" + cfg.mood.name
@@ -239,43 +263,41 @@ fun QuickSettingsPanel(visible: Boolean, onClose: () -> Unit) {
                         message = "Mood: ${cfg.moodName()}"
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickTile("Player", "Quality, speed…", LumenIcons.Settings, false, Modifier.weight(1f)) {
-                        LumenData.settingItems(ctx).firstOrNull { it.title.contains("Player", true) }?.onClick?.run()
-                    }
-                    if (ctx is LumenActivity) QuickTile("Profiles", LumenData.accountName ?: "No account", LumenIcons.You, false, Modifier.weight(1f)) {
-                        ctx.state.quickOpen = false; ctx.state.profilesOpen = true
-                    } else Spacer(Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                tiles += { m -> QuickTile("Player", "Quality, speed…", LumenIcons.Settings, false, m) {
+                    LumenData.settingItems(ctx).firstOrNull { it.title.contains("Player", true) }?.onClick?.run()
+                } }
+                if (ctx is LumenActivity) tiles += { m -> QuickTile("Profiles", LumenData.accountName ?: "No account", LumenIcons.You, false, m) {
+                    ctx.state.quickOpen = false; ctx.state.profilesOpen = true
+                } }
+                tiles += { m ->
                     @Suppress("UNUSED_VARIABLE") val btTick = LumenBluetooth.tick.intValue
                     val connected = remember(btTick, visible) { LumenBluetooth.devices(ctx).filter { it.connected }.map { it.name } }
                     QuickTile("Bluetooth", connected.firstOrNull()?.let { if (connected.size > 1) "$it +${connected.size - 1}" else it } ?: if (LumenBluetooth.on) "Devices" else "Off",
-                        LumenIcons.Bluetooth, connected.isNotEmpty(), Modifier.weight(1f)) {
+                        LumenIcons.Bluetooth, connected.isNotEmpty(), m) {
                         // Android 12+ asks once for Bluetooth access; Fire OS (Android 11) doesn't.
                         if (!LumenBluetooth.allowed(ctx) && android.os.Build.VERSION.SDK_INT >= 31) (ctx as? Activity)?.requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 71)
                         bluetooth = true
                     }
+                }
+                tiles += { m ->
                     LaunchedEffect(visible) { if (visible) KlioAirPlay.refresh(ctx) }
-                    QuickTile("AirPlay", KlioAirPlay.label(ctx), LumenIcons.AirPlay, KlioAirPlay.on == true, Modifier.weight(1f)) {
-                        message = KlioAirPlay.toggle(ctx)
-                    }
+                    QuickTile("AirPlay", KlioAirPlay.label(ctx), LumenIcons.AirPlay, KlioAirPlay.on == true, m) { message = KlioAirPlay.toggle(ctx) }
                 }
                 // The minimized video: back to full screen.
                 val pip = remember(visible) { runCatching { com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter.instance(ctx).isInPipMode }.getOrDefault(false) }
-                if (pip) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickTile("Back to video", "Full screen", LumenIcons.Play, true, Modifier.weight(1f)) {
-                        onClose()
-                        (ctx as? LumenActivity)?.maximizeVideo()
-                    }
-                    Spacer(Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (pip) tiles += { m -> QuickTile("Back to video", "Full screen", LumenIcons.Play, true, m) {
+                    onClose()
+                    (ctx as? LumenActivity)?.maximizeVideo()
+                } }
+                tiles += { m ->
                     LaunchedEffect(Unit) { BtcTicker.load(ctx) }
-                    QuickTile("BTC price", if (BtcTicker.on) BtcTicker.priceText() else "Off", LumenIcons.Chart, BtcTicker.on, Modifier.weight(1f)) {
-                        message = BtcTicker.toggle(ctx)
+                    QuickTile("BTC price", if (BtcTicker.on) BtcTicker.priceText() else "Off", LumenIcons.Chart, BtcTicker.on, m) { message = BtcTicker.toggle(ctx) }
+                }
+                tiles.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { tile -> tile(Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
                 message?.let { T(it, 14.sp, Color.White, FontWeight.Medium, maxLines = 2) }

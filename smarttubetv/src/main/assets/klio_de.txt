@@ -1,0 +1,696 @@
+# Klio auf Deutsch: English<TAB>Deutsch. {0}, {1}… stehen für Teile, die sich ändern (Zahlen, Namen).
+{0} min	{0} Min.
+{0} +{1}	{0} +{1}
+{0} replies	{0} Antworten
+{0} · in use now (always shown)	{0} · gerade in Gebrauch (immer sichtbar)
+{0}  ·  more	{0}  ·  mehr
+{0} of {1}	{0} von {1}
+{0} is connected	{0} ist verbunden
+{0} Shorts	{0} Shorts
+{0} videos	{0} Videos
+{0} watched in Klio	{0} in Klio angesehen
+{0} of {1} videos match	{0} von {1} Videos passen
+{0} mode: stops in {1} min	{0}-Modus: endet in {1} Min.
+{0} subtitles	Untertitel: {0}
+{0} subtitles (AI)	Untertitel: {0} (KI)
+No {0} subtitles	Keine Untertitel auf {0}
+No {0} subtitles — turn on AI subtitles	Keine Untertitel auf {0} – KI-Untertitel einschalten
+{0} views	{0} Aufrufe
+1 minute	1 Minute
+1. Open youtube.com/activate — on this phone or any other device.\n2. Enter the code below and pick your account.\nKlio signs in by itself as soon as that's done.	1. Öffne youtube.com/activate – auf diesem Handy oder einem anderen Gerät.\n2. Gib den Code unten ein und wähle dein Konto.\nKlio meldet sich danach von selbst an.
+10 s  »	10 s  »
+«  10 s	«  10 s
+10 seconds	10 Sekunden
+15 seconds	15 Sekunden
+30 seconds	30 Sekunden
+5 seconds	5 Sekunden
+10 videos	10 Videos
+20 videos	20 Videos
+30 videos	30 Videos
+50 videos	50 Videos
+20–60 min	20–60 Min.
+4–20 min	4–20 Min.
+A small glass window at the top right with Binance's BTC perpetual price, the 24 h change and the last hour — over Klio and every app (with quick settings everywhere on). Also in the quick settings.	Ein kleines Glasfenster oben rechts mit Binances BTC-Perpetual-Kurs, der 24-h-Änderung und der letzten Stunde – über Klio und jeder App (mit Schnelleinstellungen überall). Auch in den Schnelleinstellungen.
+A tidy split view: sections on the left, a preview and gallery on the right	Aufgeräumte Teilansicht: Bereiche links, Vorschau und Galerie rechts
+AI subtitles	KI-Untertitel
+AMOLED black	AMOLED-Schwarz
+About	Info
+About & reset	Info & Zurücksetzen
+Accent color	Akzentfarbe
+Accept	Annehmen
+Account	Konto
+Account picture	Kontobild
+Accounts	Konten
+Accounts and settings	Konten und Einstellungen
+Activity	Aktivität
+Add an account	Konto hinzufügen
+Add another Google account	Weiteres Google-Konto hinzufügen
+Add profile	Profil hinzufügen
+Adjusts to your connection	Passt sich deiner Verbindung an
+AirPlay is off	AirPlay ist aus
+AirPlay is on — choose this TV on your iPhone	AirPlay ist an – wähle diesen Fernseher auf deinem iPhone
+All	Alle
+All SmartTube settings	Alle SmartTube-Einstellungen
+Allow	Erlauben
+Allow Klio to install apps, then choose Install again	Erlaube Klio, Apps zu installieren, dann noch einmal Installieren wählen
+Allow Klio to use Bluetooth (Android asks when you open this).	Erlaube Klio Bluetooth (Android fragt beim Öffnen).
+Allow "Display over other apps" for Klio first	Erlaube Klio zuerst „Über anderen Apps einblenden“
+Also: OK on your picture at the top right	Auch: OK auf deinem Bild oben rechts
+Always	Immer
+Animations	Animationen
+Any	Alle
+Any time	Jederzeit
+Apps	Apps
+Arctic Frost	Arktischer Frost
+At the end	Am Ende
+Audio	Audio
+Audio track	Tonspur
+Aurora gradient	Polarlicht-Verlauf
+Auto	Automatisch
+Auto & translated	Automatisch & übersetzt
+BRIGHTNESS	HELLIGKEIT
+BROWSE	STÖBERN
+BTC PRICE WINDOW	BTC-KURSFENSTER
+BTC price	BTC-Kurs
+BTC price off	BTC-Kurs aus
+BTC price on	BTC-Kurs an
+BTCUSDT.P price	BTCUSDT.P-Kurs
+Back	Zurück
+Back to how Klio came (SmartTube's own settings stay)	Klio wie ausgeliefert (SmartTubes Einstellungen bleiben)
+Back to the original order	Zurück zur ursprünglichen Reihenfolge
+Back to video	Zurück zum Video
+Background	Hintergrund
+Background dim	Hintergrund abdunkeln
+Beauty	Beauty
+Because you watched	Weil du angesehen hast
+Because you watched…	Weil du angesehen hast…
+Because you watched {0}	Weil du {0} angesehen hast
+Behind every page	Hinter jeder Seite
+Below the picture	Unter dem Bild
+Best of {0} right now	Das Beste aus {0} gerade
+Big	Groß
+Black and white, nothing else	Schwarz und Weiß, sonst nichts
+Blocked words	Gesperrte Wörter
+Blue	Blau
+Brightness	Helligkeit
+Brightness for the whole TV	Helligkeit für den ganzen Fernseher
+✓ Brightness for the whole TV	✓ Helligkeit für den ganzen Fernseher
+Browse by category	Nach Kategorie stöbern
+Built on a computer without the update key — updates by hand	Ohne Update-Schlüssel gebaut – Updates von Hand
+Buttons, focus rings, progress bars	Tasten, Fokusringe, Fortschrittsbalken
+CARDS	KARTEN
+COLOR	FARBE
+Calm music that stops by itself: 30 / 60 / 90 min	Ruhige Musik, die von selbst endet: 30 / 60 / 90 Min.
+Cancel	Abbrechen
+Cancel download	Download abbrechen
+Captions	Untertitel
+Card size	Kartengröße
+Cards	Karten
+Cards, buttons and panels	Karten, Tasten und Fenster
+Categories down the left, a mosaic of big and small tiles beside them	Kategorien links, daneben ein Mosaik aus großen und kleinen Kacheln
+Channel	Kanal
+Channel and age	Kanal und Alter
+Channels	Kanäle
+Check for updates	Nach Updates suchen
+Checking who's live…	Prüfe, wer live ist…
+Checking…	Prüfe…
+Cinematic's hero changes by itself	Cinematics Titelbild wechselt von selbst
+Clear	Löschen
+Clear recent searches	Letzte Suchen löschen
+Clear what was watched in Klio	In Klio Angesehenes löschen
+Cleared	Gelöscht
+Clock	Uhr
+Close	Schließen
+Close the video	Video schließen
+Code copied	Code kopiert
+Comedy	Comedy
+Comments	Kommentare
+Comments are off	Kommentare sind aus
+Comments are turned off.	Kommentare sind deaktiviert.
+Compact	Kompakt
+Connect	Verbinden
+Connected	Verbunden
+Connecting {0}…	Verbinde {0}…
+Continue	Weiterschauen
+Continue watching	Weiterschauen
+Cooking	Kochen
+Corners	Ecken
+Couldn't check for updates: {0}	Update-Prüfung fehlgeschlagen: {0}
+Couldn't load this	Konnte nicht geladen werden
+Couldn't load this channel.	Kanal konnte nicht geladen werden.
+Couldn't load this. Check the connection.	Konnte nicht geladen werden. Prüfe die Verbindung.
+Couldn't start signing in	Anmeldung konnte nicht starten
+Create your own	Eigene erstellen
+Crimson Cinema	Karminrotes Kino
+Cyan	Cyan
+Deep blue and teal	Tiefblau und Petrol
+Delete all downloads	Alle Downloads löschen
+Delete download	Download löschen
+Delete “{0}”	„{0}“ löschen
+Design & mood	Design & Stimmung
+Design's own	Wie im Design
+Design: {0}	Design: {0}
+Devices	Geräte
+Dictation language	Diktiersprache
+Didn't catch that — try again, or hold the remote's voice button.	Nicht verstanden – nochmal, oder die Sprachtaste der Fernbedienung halten.
+Dims every app, not only Klio	Dunkelt jede App ab, nicht nur Klio
+Disconnect	Trennen
+Disconnecting {0}…	Trenne {0}…
+Discover	Entdecken
+Dislikes	Dislikes
+Don't rotate	Nicht wechseln
+Done	Fertig
+Download	Herunterladen
+Download cancelled	Download abgebrochen
+Download deleted	Download gelöscht
+Download failed	Download fehlgeschlagen
+Downloaded	Heruntergeladen
+Downloading {0}%  {1}	Lädt herunter {0} %  {1}
+Downloading {0}%	Lädt herunter {0} %
+Downloading Klio {0}…	Lade Klio {0} herunter…
+Downloading — see Library	Download läuft – siehe Mediathek
+Downloads	Downloads
+Downloads deleted	Downloads gelöscht
+Dusky violet and soft rose	Dämmerviolett und zartes Rosa
+EVERYTHING ELSE IN THE PLAYER	ALLES ANDERE IM PLAYER
+Each account becomes a profile — sign in with a new code at youtube.com/activate	Jedes Konto wird ein Profil – melde dich mit neuem Code auf youtube.com/activate an
+Each design has its own layout and logic: Glass Hero (sidebar, hero, Side Peek), Cinematic (top tabs, rotating hero), Neon Live (live first), Orbit (top shelf and floating tabs), Studio (sections and a preview), Gallery (no rows), Mosaic (categories on the left, big and small tiles), Spotlight (full-screen picture, one shelf). Classic is SmartTube's own.	Jedes Design hat eigenes Layout und eigene Logik: Glass Hero (Seitenleiste, Titelbild, Side Peek), Cinematic (Tabs oben, wechselndes Titelbild), Neon Live (Live zuerst), Orbit (Regal oben, schwebende Tabs), Studio (Bereiche und Vorschau), Gallery (keine Reihen), Mosaic (Kategorien links, große und kleine Kacheln), Spotlight (Vollbild, ein Regal). Classic ist SmartTubes eigenes.
+Each design's colors	Die Farben des Designs
+Each design's own order, everything shown	Reihenfolge des Designs, alles sichtbar
+Edit “{0}”	„{0}“ bearbeiten
+Electric pink and cyan	Elektrisches Pink und Cyan
+Empty: the TV's language	Leer: Sprache des Fernsehers
+Ended recently	Kürzlich beendet
+Ended — from your subscriptions	Beendet – aus deinen Abos
+Every 15 min	Alle 15 Min.
+Every 15 s	Alle 15 s
+Every 30 min	Alle 30 Min.
+Every 5 min	Alle 5 Min.
+Every 5 s	Alle 5 s
+Every 8 s	Alle 8 s
+Every hour	Stündlich
+Everything	Alles
+Everything you watched, newest first	Alles, was du angesehen hast, neueste zuerst
+Explore	Entdecken
+Extra large	Extra groß
+Extra round	Extra rund
+FOCUS & MOTION	FOKUS & BEWEGUNG
+Fades, slides and the moving hero	Überblendungen, Bewegung und das laufende Titelbild
+Fades, slides and the moving hero (off: fastest)	Überblendungen, Bewegung und das laufende Titelbild (aus: am schnellsten)
+Failed — tap to try again	Fehlgeschlagen – tippen zum Wiederholen
+Featured	Empfohlen
+Filter	Filter
+Filter: {0}	Filter: {0}
+Filters	Filter
+Filters · {0}	Filter · {0}
+Finishing…	Wird fertiggestellt…
+Fire TV settings	Fire-TV-Einstellungen
+Fitness	Fitness
+Flip	Spiegeln
+Focus	Fokus
+Focus effect	Fokuseffekt
+Focus grow	Fokus-Vergrößerung
+For {0}: rows you scroll sideways, or one tile gallery with categories on top	Für {0}: Reihen zum seitlichen Scrollen oder eine Kachelgalerie mit Kategorien oben
+For You	Für dich
+For you	Für dich
+For You is made by	„Für dich“ stammt von
+For the greeting (empty: your account's)	Für die Begrüßung (leer: der des Kontos)
+Forest Mist	Waldnebel
+Four favorites at most: hold OK on one to unstar it first	Höchstens vier Favoriten: erst bei einem OK halten, um ihn zu entfernen
+Frame rate	Bildrate
+From Return YouTube Dislike	Von Return YouTube Dislike
+From the start	Von Anfang an
+From your subscriptions	Aus deinen Abos
+From your subscriptions, then everything live now	Aus deinen Abos, dann alles, was gerade live ist
+Full screen	Vollbild
+GALLERY	GALERIE
+GREETING	BEGRÜSSUNG
+Gaming	Gaming
+Get a code to enter at youtube.com/activate	Einen Code für youtube.com/activate holen
+Glow	Leuchten
+Go to channel	Zum Kanal
+Gold	Gold
+Good afternoon	Guten Tag
+Good evening	Guten Abend
+Good morning	Guten Morgen
+Good morning… at the top of Home	Guten Morgen… oben auf der Startseite
+Green	Grün
+Greeting	Begrüßung
+Grow only	Nur vergrößern
+HD pictures	HD-Bilder
+HERO (THE TOP OF HOME)	TITELBILD (OBEN AUF DER STARTSEITE)
+HIDE FROM HOME AND THE ROWS	AUF STARTSEITE UND IN REIHEN AUSBLENDEN
+HOME'S ROWS — OK on a row, then ▲ ▼ moves it, ◀ ▶ shows or hides it	REIHEN DER STARTSEITE – OK auf einer Reihe, dann ▲ ▼ verschiebt, ◀ ▶ zeigt oder versteckt
+Hello	Hallo
+Hero shows	Titelbild zeigt
+Hero size	Größe des Titelbilds
+Hidden	Ausgeblendet
+Hide replies	Antworten ausblenden
+Hide under 1 min	Unter 1 Min. ausblenden
+Hide under 10 min	Unter 10 Min. ausblenden
+Hide under 20 min	Unter 20 Min. ausblenden
+Hide under 3 min	Unter 3 Min. ausblenden
+Hide watched	Angesehene ausblenden
+Hides videos whose title or channel has one (comma between words)	Blendet Videos aus, deren Titel oder Kanal eines enthält (Komma zwischen Wörtern)
+History	Verlauf
+Hold Home	Home halten
+Hold OK to ★ favorite  ·  Back closes	OK halten für ★ Favorit  ·  Zurück schließt
+Home	Start
+Home as	Startseite als
+Home rows	Reihen der Startseite
+Home screen	Startseite
+How much of the picture shows through the glass	Wie viel vom Bild durch das Glas scheint
+How much pages darken the picture behind them	Wie stark Seiten das Bild dahinter abdunkeln
+How much the selected card grows	Wie stark die gewählte Karte wächst
+How much you've seen	Wie viel du gesehen hast
+How the selected card is marked	Wie die gewählte Karte markiert wird
+Icy blue on slate	Eisblau auf Schiefer
+Immersive hero, glass sidebar, Side Peek player (default)	Großes Titelbild, Glas-Seitenleiste, Side-Peek-Player (Standard)
+In order	Der Reihe nach
+Install Klio AirPlay first	Installiere zuerst Klio AirPlay
+Install now	Jetzt installieren
+Interrupted — tap to try again	Unterbrochen – tippen zum Wiederholen
+Keep playing related	Ähnliche weiter abspielen
+Kids	Kinder
+Klio {0} is up to date	Klio {0} ist aktuell
+Klio {0} is ready	Klio {0} ist bereit
+Klio {0} is ready to install	Klio {0} ist bereit zur Installation
+Klio for phones	Klio fürs Handy
+Klio's mix (re-ranked)	Klios Mix (neu sortiert)
+Klio: YouTube's picks re-ranked with your history, channels you watch, fresh uploads, variety — and nothing you've seen	Klio: YouTubes Auswahl neu sortiert nach deinem Verlauf, deinen Kanälen, neuen Uploads, Abwechslung – und nichts, was du schon gesehen hast
+LAYOUT	LAYOUT
+LIVE	LIVE
+Labels	Beschriftungen
+Large	Groß
+Last 24 hours	Letzte 24 Stunden
+Later	Später
+Latest	Neueste
+Learning	Lernen
+Length	Länge
+Library	Mediathek
+Likes	Likes
+Listening…  {0}	Höre zu…  {0}
+Listening…	Höre zu…
+Live	Live
+Live dictation	Live-Diktat
+Live from your subscriptions	Live aus deinen Abos
+Live now	Jetzt live
+Live pages and Live from your subscriptions stay	Live-Seiten und „Live aus deinen Abos“ bleiben
+Live streams in the rows	Livestreams in den Reihen
+Loading this profile's settings and feed	Lade Einstellungen und Feed dieses Profils
+Loading…	Lädt…
+Location	Ort
+Look	Aussehen
+MENUS	MENÜS
+MOOD — A WHOLE PALETTE OVER ANY DESIGN	STIMMUNG – EINE GANZE FARBPALETTE FÜR JEDES DESIGN
+Main color	Hauptfarbe
+Make Klio yours — changes show right away	Mach Klio zu deinem – Änderungen wirken sofort
+Manage accounts	Konten verwalten
+Medium	Mittel
+Midnight Violet	Mitternachtsviolett
+Mini player	Mini-Player
+Minimize	Minimieren
+Mono Noir	Mono Noir
+Mood	Stimmung
+Mood: {0}	Stimmung: {0}
+More	Mehr
+More from Home	Mehr von der Startseite
+More from this channel  ›	Mehr von diesem Kanal  ›
+More live streams	Weitere Livestreams
+Moss green and fog	Moosgrün und Nebel
+Most popular	Beliebteste
+Most viewed	Meistgesehen
+Music	Musik
+My mood	Meine Stimmung
+My mood {0}	Meine Stimmung {0}
+NOW SELECTED	GERADE GEWÄHLT
+Name	Name
+Navigation	Navigation
+Navy night with gold	Marinenacht mit Gold
+Neon Nights	Neonnächte
+New from subscriptions	Neu aus Abos
+New from your subscriptions	Neu aus deinen Abos
+New to you	Neu für dich
+New video almost daily	Fast täglich ein neues Video
+New video every ~{0} weeks	Alle ~{0} Wochen ein neues Video
+New video every ~{0} days	Alle ~{0} Tage ein neues Video
+New videos load by themselves (live streams every few minutes), only while you're not pressing keys	Neue Videos laden von selbst (Livestreams alle paar Minuten), nur wenn du gerade keine Tasten drückst
+Newest	Neueste
+Newest first	Neueste zuerst
+News	Nachrichten
+Next video	Nächstes Video
+Night tint	Nachtfilter
+No account	Kein Konto
+No description.	Keine Beschreibung.
+No paired devices yet.	Noch keine gekoppelten Geräte.
+No results for "{0}"	Keine Ergebnisse für „{0}“
+No rows: categories on top (All first), everything as one tile gallery	Keine Reihen: Kategorien oben (Alle zuerst), alles als eine Kachelgalerie
+None	Keine
+None of your subscriptions are live right now.	Keines deiner Abos ist gerade live.
+Normal	Normal
+Not installed	Nicht installiert
+Not signed in	Nicht angemeldet
+Nothing here	Hier ist nichts
+Nothing here right now	Gerade nichts hier
+Nothing here yet	Noch nichts hier
+Nothing matches these filters	Nichts passt zu diesen Filtern
+Nothing to show yet	Noch nichts zu zeigen
+Notifications button	Benachrichtigungs-Taste
+OFF	AUS
+OK to change	OK zum Ändern
+OK to type	OK zum Tippen
+ON THE THUMBNAIL	AUF DEM VORSCHAUBILD
+Ocean Deep	Meerestiefe
+Off	Aus
+Off — OK turns it on	Aus – OK schaltet ein
+Off — this TV needs a one-time step first (see below), then OK turns it on	Aus – dieser Fernseher braucht erst einen einmaligen Schritt (siehe unten), dann schaltet OK ein
+Off: {0} videos stay off Home (Explore's own category, search and subscriptions still show them)	Aus: {0}-Videos bleiben von der Startseite fern (Entdecken, Suche und Abos zeigen sie weiter)
+Off: Home starts with the rows	Aus: Die Startseite beginnt mit den Reihen
+Off: icons only (a slimmer sidebar)	Aus: nur Symbole (schmalere Seitenleiste)
+Off: tall Shorts cards	Aus: hohe Shorts-Karten
+Oldest first	Älteste zuerst
+On	An
+On Fire TV: select the search field and hold the voice button on the remote — Fire OS types what you say.	Auf dem Fire TV: Suchfeld wählen und die Sprachtaste der Fernbedienung halten – Fire OS tippt, was du sagst.
+On the picture	Auf dem Bild
+On — press ≡ twice quickly in any app (or your shortcut below). Klio switches it on again if the TV turns it off.	An – in jeder App ≡ zweimal schnell drücken (oder dein Kürzel unten). Klio schaltet es wieder ein, wenn der Fernseher es ausschaltet.
+On — ready for iPhone	An – bereit fürs iPhone
+Ones you've seen to the end	Bis zum Ende gesehene
+Only Klio is dimmed	Nur Klio wird abgedunkelt
+Only channels — or try another filter	Nur Kanäle – oder einen anderen Filter versuchen
+Open	Öffnen
+Open an app	Eine App öffnen
+Open on	Öffnen auf
+Open playlist	Playlist öffnen
+Open youtube.com/activate	youtube.com/activate öffnen
+Opened	Geöffnet
+Opened Bluetooth settings for {0}	Bluetooth-Einstellungen für {0} geöffnet
+Opens Fire TV's Bluetooth screen	Öffnet die Bluetooth-Seite des Fire TV
+Opens with	Öffnet mit
+Option	Option
+Orange	Orange
+Order	Reihenfolge
+Over 1 hour	Über 1 Stunde
+Over 20 min	Über 20 Min.
+Over a year ago	Vor über einem Jahr
+PICTURES & SPEED	BILDER & TEMPO
+Pair a new device	Neues Gerät koppeln
+Paired	Gekoppelt
+Paired remote / controller	Gekoppelte Fernbedienung / Controller
+Paired speaker / headphones	Gekoppelter Lautsprecher / Kopfhörer
+Pause and sleep	Pause und Standby
+Pick your profile when Klio opens, as Netflix does	Profil beim Öffnen von Klio wählen, wie bei Netflix
+Picked for you 🔥	Für dich ausgewählt 🔥
+Picked for you, live hub, subscriptions with channel bubbles	Für dich ausgewählt, Live-Bereich, Abos mit Kanalbläschen
+Picked from your feed	Aus deinem Feed ausgewählt
+Picture follows the selection	Bild folgt der Auswahl
+Pink	Pink
+Play	Abspielen
+Play / Pause	Abspielen / Pause
+Play all	Alle abspielen
+Play latest	Neuestes abspielen
+Play now	Jetzt abspielen
+Play now button	Taste „Jetzt abspielen“
+Play offline	Offline abspielen
+Play options	Wiedergabeoptionen
+Playback speed	Wiedergabegeschwindigkeit
+Player	Player
+Player settings	Player-Einstellungen
+Playlist	Playlist
+Playlist order	Playlist-Reihenfolge
+Playlists	Playlists
+Plum night, blossom pink	Pflaumennacht, Blütenrosa
+Podcasts	Podcasts
+Premiered	Premiere
+Press Back again to exit Klio	Nochmal Zurück drücken, um Klio zu beenden
+Press OK on the search field, then hold the voice button on your remote and speak.	OK auf dem Suchfeld drücken, dann die Sprachtaste der Fernbedienung halten und sprechen.
+Previous	Vorheriges
+Price and chart	Kurs und Chart
+Price only	Nur Kurs
+Profile	Profil
+Profiles	Profile
+Published {0}	Veröffentlicht {0}
+QUICK SETTINGS IN EVERY APP	SCHNELLEINSTELLUNGEN IN JEDER APP
+Quality	Qualität
+Quality, speed, subtitles, buttons, SponsorBlock… (SmartTube's)	Qualität, Tempo, Untertitel, Tasten, SponsorBlock… (von SmartTube)
+Quality, speed…	Qualität, Tempo…
+Queue	Warteschlange
+Quick settings	Schnelleinstellungen
+Quick settings everywhere	Schnelleinstellungen überall
+RECOMMENDATIONS	EMPFEHLUNGEN
+ROWS	REIHEN
+Recently watched	Kürzlich angesehen
+Recommended	Empfohlen
+Red	Rot
+Refresh	Aktualisieren
+Refresh the feeds	Feeds aktualisieren
+Refreshing…	Aktualisiere…
+Relax	Entspannen
+Relax mode	Entspannungsmodus
+Released	Erschienen
+Remove from Klio's history	Aus Klios Verlauf entfernen
+Removed	Entfernt
+Removes it from Klio on this phone	Entfernt es aus Klio auf diesem Handy
+Replies	Antworten
+Reset Klio's settings	Klios Einstellungen zurücksetzen
+Reset all	Alles zurücksetzen
+Reset the menu	Menü zurücksetzen
+Reset the rows	Reihen zurücksetzen
+Reverse	Umgekehrt
+Ring	Ring
+Ring and glow	Ring und Leuchten
+Roomy	Großzügig
+Rotate	Drehen
+Rotating hero	Wechselndes Titelbild
+Rounded	Abgerundet
+Row titles	Reihentitel
+Rows	Reihen
+Royal Gold	Königsgold
+SIDE PEEK	SIDE PEEK
+SIDEBAR	SEITENLEISTE
+SIDEBAR & TOP BAR — OK on an entry, then ▲ ▼ moves it, ◀ ▶ shows or hides it	SEITENLEISTE & OBERE LEISTE – OK auf einem Eintrag, dann ▲ ▼ verschiebt, ◀ ▶ zeigt oder versteckt
+SIZE & SHAPE	GRÖSSE & FORM
+START	START
+SUBSCRIPTIONS	ABOS
+Save	Speichern
+Save and use	Speichern und verwenden
+Save to playlist	In Playlist speichern
+Save to…	Speichern in…
+Saved — applies when a video plays	Gespeichert – gilt, sobald ein Video läuft
+Science	Wissenschaft
+Screen off	Bildschirm aus
+Search	Suche
+Search & voice	Suche & Sprache
+Search YouTube	YouTube durchsuchen
+Search button	Suchtaste
+Searching the whole channel… {0} videos so far, {1} match	Durchsuche den ganzen Kanal… bisher {0} Videos, {1} passen
+Second color	Zweite Farbe
+See all	Alle ansehen
+See all  ›	Alle ansehen  ›
+See all buttons	Alle Tasten zeigen
+See all →	Alle ansehen →
+See-through	Durchsichtig
+Seek step	Sprungweite
+Settings	Einstellungen
+Share	Teilen
+Sharp	Scharf
+Sharp hero pictures (off: faster on slow TVs)	Scharfe Titelbilder (aus: schneller auf langsamen Fernsehern)
+Short videos	Kurze Videos
+Shorts in the rows	Shorts in den Reihen
+Show {0}	{0} zeigen
+Show all	Alle zeigen
+Show on "Who's watching?"	Bei „Wer schaut?“ zeigen
+Show the hero	Titelbild zeigen
+Show the words as you speak	Wörter beim Sprechen zeigen
+Shown	Sichtbar
+Shows	Zeigt
+Shuffle	Zufällig
+Shuffle play	Zufallswiedergabe
+Sign in	Anmelden
+Sign in for picks made for you.	Melde dich an für Empfehlungen nur für dich.
+Sign in for recommendations	Für Empfehlungen anmelden
+Sign in for your recommendations	Für deine Empfehlungen anmelden
+Sign in for your subscriptions and history	Für deine Abos und deinen Verlauf anmelden
+Sign in to YouTube	Bei YouTube anmelden
+Sign in to save videos to your playlists.	Melde dich an, um Videos in deinen Playlists zu speichern.
+Sign in to see this playlist	Melde dich an, um diese Playlist zu sehen
+Sign in to see your library.	Melde dich an, um deine Mediathek zu sehen.
+Sign in to see your playlists.	Melde dich an, um deine Playlists zu sehen.
+Sign in to see your subscriptions	Melde dich an, um deine Abos zu sehen
+Sign in to see your subscriptions, history and recommendations.	Melde dich an für Abos, Verlauf und Empfehlungen.
+Sign out of this account	Von diesem Konto abmelden
+Signed in	Angemeldet
+Signed in as {0}	Angemeldet als {0}
+Skip sponsors	Sponsoren überspringen
+Sleep	Schlafen
+Sleep timer	Schlaf-Timer
+Sleep timer off	Schlaf-Timer aus
+Sleeps in {0} min	Schläft in {0} Min.
+Small	Klein
+SmartTube's original interface	SmartTubes ursprüngliche Oberfläche
+Solid dark	Durchgehend dunkel
+Sort	Sortieren
+Sound off	Ton aus
+Space between rows	Abstand zwischen Reihen
+Speed	Tempo
+Sports	Sport
+Square Shorts	Quadratische Shorts
+Start	Start
+Stats	Statistik
+Still loading {0} — try again in a moment	{0} lädt noch – gleich nochmal versuchen
+Stop	Stopp
+Stops in {0} min	Endet in {0} Min.
+Streamed	Gestreamt
+Subscribe	Abonnieren
+Subscribe & more	Abonnieren & mehr
+Subscribed	Abonniert
+Subscriptions	Abos
+Subtitles	Untertitel
+Subtitles off	Untertitel aus
+Subtle	Dezent
+Suggestions while typing	Vorschläge beim Tippen
+Sunset Ember	Abendglut
+Switch pages while moving through menus	Seiten beim Durchgehen der Menüs wechseln
+Switch profile	Profil wechseln
+Switched to {0}	Gewechselt zu {0}
+Switching to {0}…	Wechsle zu {0}…
+TOP BAR	OBERE LEISTE
+TOPICS ON HOME — in rows and in the gallery	THEMEN AUF DER STARTSEITE – in Reihen und in der Galerie
+TV off	Fernseher aus
+TV's language	Sprache des Fernsehers
+Tap the code to copy it.	Tippe auf den Code, um ihn zu kopieren.
+Tap to read	Tippen zum Lesen
+Tech	Technik
+Text size	Textgröße
+The Shorts page and row stay	Shorts-Seite und -Reihe bleiben
+The background shows the video you're on	Der Hintergrund zeigt das gewählte Video
+The download stopped	Der Download wurde unterbrochen
+The page Klio starts on	Die Seite, mit der Klio startet
+The picture fills the screen; one shelf at the bottom, ▲ ▼ change shelf	Das Bild füllt den Bildschirm; ein Regal unten, ▲ ▼ wechselt das Regal
+The price and its 24 h change, with or without the last hour as a chart	Kurs und 24-h-Änderung, mit oder ohne die letzte Stunde als Chart
+The quick settings' brightness and night tint dim every app, not only Klio	Helligkeit und Nachtfilter der Schnelleinstellungen dunkeln jede App ab, nicht nur Klio
+The sidebar and top tabs open a page as you land on it (off: press OK)	Seitenleiste und Tabs öffnen eine Seite, sobald du darauf landest (aus: OK drücken)
+The time in the top bar	Die Uhrzeit in der oberen Leiste
+Theater black with red light	Kinoschwarz mit rotem Licht
+This channel has no videos.	Dieser Kanal hat keine Videos.
+This channel has nothing to show	Dieser Kanal hat nichts zu zeigen
+This copy of Klio was built without the update key, so it can't update itself	Diese Klio-Version wurde ohne Update-Schlüssel gebaut und kann sich nicht selbst aktualisieren
+This month	Diesen Monat
+This playlist is empty	Diese Playlist ist leer
+This playlist is empty.	Diese Playlist ist leer.
+This video can't be played here	Dieses Video kann hier nicht abgespielt werden
+This video has no captions.	Dieses Video hat keine Untertitel.
+This video has no subtitles	Dieses Video hat keine Untertitel
+This week	Diese Woche
+This year	Dieses Jahr
+Title	Titel
+Title A–Z	Titel A–Z
+Today	Heute
+Top {0} views	Top {0} Aufrufe
+Ø {0} views	Ø {0} Aufrufe
+Top shelf and floating tabs, posters that open up when you land on them	Regal oben und schwebende Tabs, Poster, die sich beim Landen öffnen
+Top tabs, rotating hero, live from your subscriptions first	Tabs oben, wechselndes Titelbild, Live aus deinen Abos zuerst
+Trailers	Trailer
+Travel	Reisen
+Trending	Trends
+Trending now	Gerade im Trend
+Trending, categories and mixes	Trends, Kategorien und Mixe
+Turn this screen off in Settings → Profiles	Diesen Bildschirm unter Einstellungen → Profile ausschalten
+Type	Typ
+Type to search — or say it	Tippen zum Suchen – oder sagen
+Type, then Done (or Back)	Tippen, dann Fertig (oder Zurück)
+Under 4 min	Unter 4 Min.
+Under the title	Unter dem Titel
+Unsubscribed	Abo beendet
+Up Next	Als Nächstes
+Up Next beside the video while the controls show	„Als Nächstes“ neben dem Video, solange die Steuerung sichtbar ist
+Up Next length	Länge von „Als Nächstes“
+Up next	Als Nächstes
+Upcoming premieres	Kommende Premieren
+Updated	Aktualisiert
+Updates itself from GitHub — OK checks now	Aktualisiert sich über GitHub – OK prüft jetzt
+Version {0}	Version {0}
+Video info	Video-Infos
+Video picture	Videobild
+Videos	Videos
+Videos per row	Videos pro Reihe
+Videos you download play here without internet. Tap ⋮ on a video, or Download under the player.	Heruntergeladene Videos laufen hier ohne Internet. Tippe ⋮ bei einem Video oder Herunterladen unter dem Player.
+Views	Aufrufe
+Views, likes and dislikes in the hero	Aufrufe, Likes und Dislikes im Titelbild
+Violet	Violett
+Volume	Lautstärke
+Waiting…	Wartet…
+Warm orange into magenta	Warmes Orange zu Magenta
+Watch history	Wiedergabeverlauf
+Watched	Angesehen
+Watched bar	Fortschrittsbalken
+Watched videos	Angesehene Videos
+Watching as {0}	Du schaust als {0}
+What the top of Home is made of	Woraus das Titelbild der Startseite besteht
+What you watch shows up here.	Was du ansiehst, erscheint hier.
+What's playing	Was gerade läuft
+What's shown	Was angezeigt wird
+Where I left off	Wo ich aufgehört habe
+Where a card's title goes	Wo der Kartentitel steht
+White	Weiß
+Who's watching?	Wer schaut?
+Whole TV	Ganzer Fernseher
+Window size	Fenstergröße
+Words in the title	Wörter im Titel
+You	Du
+You're on {0}	Du hast {0}
+YouTube didn't send this video	YouTube hat dieses Video nicht geliefert
+YouTube refused the download	YouTube hat den Download verweigert
+YouTube refused the download ({0})	YouTube hat den Download verweigert ({0})
+YouTube's own (as on YouTube)	YouTubes eigene (wie auf YouTube)
+Your Mix	Dein Mix
+Your YouTube history stays (change it on youtube.com)	Dein YouTube-Verlauf bleibt (änderbar auf youtube.com)
+Your history and playlists show up here.	Dein Verlauf und deine Playlists erscheinen hier.
+Your mood	Deine Stimmung
+Your mood — the whole app shows it while you choose	Deine Stimmung – die ganze App zeigt sie während der Auswahl
+Your name	Dein Name
+Your playlists	Deine Playlists
+Your playlists, Watch later and liked videos	Deine Playlists, „Später ansehen“ und Videos mit „Mag ich“
+Your subscriptions	Deine Abos
+Your subscriptions are live	Deine Abos sind live
+"Who's watching?" at start	„Wer schaut?“ beim Start
+● {0} watching	● {0} schauen zu
+● current	● aktuell
+{0} — switch, add or sign out	{0} – wechseln, hinzufügen oder abmelden
+≡ once	≡ einmal
+≡ twice	≡ zweimal
+≡ or Back closes	≡ oder Zurück schließt
+≡ twice: apps keep their own ≡ (the first press). ≡ once: quickest, but apps no longer get ≡. Hold Home: instead of Fire TV's own menu.	≡ zweimal: Apps behalten ihr eigenes ≡ (erster Druck). ≡ einmal: am schnellsten, aber Apps bekommen kein ≡ mehr. Home halten: statt des Fire-TV-Menüs.
+▲ ▼ change shelf	▲ ▼ wechselt das Regal
+▲ ▼ move · OK done	▲ ▼ verschieben · OK fertig
+▲ ▼ move · ◀ ▶ show / hide · OK done	▲ ▼ verschieben · ◀ ▶ zeigen / verstecken · OK fertig
+▲▼ choose · OK connects · Back returns	▲▼ wählen · OK verbindet · Zurück geht zurück
+▲▼ choose · OK opens · Back returns	▲▼ wählen · OK öffnet · Zurück geht zurück
+▲▼ ◀▶ move · ◀▶ on a slider changes it · OK · Back closes	▲▼ ◀▶ bewegen · ◀▶ auf einem Regler ändert ihn · OK · Zurück schließt
+◀ ▶ change · OK done	◀ ▶ ändern · OK fertig
+★ Favorites show on the player screen ({0} of {1})	★ Favoriten erscheinen im Player ({0} von {1})
+✓ In use	✓ In Gebrauch
+Comments	Kommentare
+Description	Beschreibung
+Language	Sprache
+LANGUAGE	SPRACHE
+Klio's own screens (video titles stay as YouTube has them)	Klios eigene Seiten (Videotitel bleiben, wie YouTube sie hat)
+Close	Schließen
+Previous video	Vorheriges Video
+Live chat	Live-Chat
+Sleep timer	Schlaf-Timer
+Zoom	Zoom
+Speed	Tempo
+Subscribe	Abonnieren
+Search	Suche
+Like	Mag ich
+Dislike	Mag ich nicht
+Repeat	Wiederholen
+Pip	Bild-in-Bild
+Info	Info
+Rotate / flip	Drehen / Spiegeln
+Picture-in-picture	Bild-in-Bild
+Content block	Inhalte blockieren
+Share	Teilen
+Frame rate matching	Bildratenanpassung
+Mood off	Stimmung aus
+Clear	Löschen

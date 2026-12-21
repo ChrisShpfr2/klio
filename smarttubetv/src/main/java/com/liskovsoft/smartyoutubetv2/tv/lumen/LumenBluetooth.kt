@@ -97,7 +97,16 @@ object LumenBluetooth {
                 else -> if (d.type == BluetoothDevice.DEVICE_TYPE_LE) Kind.INPUT else Kind.OTHER
             }
             Dev(d, runCatching { d.name }.getOrNull()?.ifBlank { null } ?: d.address, d.address in connected, kind)
-        }.sortedWith(compareBy({ !it.connected }, { it.kind != Kind.AUDIO }, { it.name.lowercase() }))
+        }.filter { !isTvRemote(it) }.sortedWith(compareBy({ !it.connected }, { it.kind != Kind.AUDIO }, { it.name.lowercase() }))
+    }
+
+    /**
+     * The TV's own remote ("Amazon Fire TV Remote", "AFTxx Remote"…) is never listed, so it can't be unpaired by accident
+     * (without it the TV can't be controlled).
+     */
+    private fun isTvRemote(d: Dev): Boolean {
+        val n = d.name.lowercase()
+        return (n.contains("remote") || n.contains("fernbedienung")) && (n.contains("fire tv") || n.contains("amazon") || n.startsWith("aft"))
     }
 
     /** What the device is, in a few words. */

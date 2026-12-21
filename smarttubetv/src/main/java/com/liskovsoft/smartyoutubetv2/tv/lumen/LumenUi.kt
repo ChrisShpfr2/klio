@@ -87,7 +87,7 @@ fun T(
     text: String, size: TextUnit = 16.sp, color: Color = LocalLumen.current.text, weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier, maxLines: Int = 1, lineHeight: TextUnit = TextUnit.Unspecified,
 ) = BasicText(
-    text, modifier, style = TextStyle(color = color, fontSize = size, fontWeight = weight, lineHeight = lineHeight),
+    KlioLang.tr(text), modifier, style = TextStyle(color = color, fontSize = size, fontWeight = weight, lineHeight = lineHeight),
     maxLines = maxLines, overflow = TextOverflow.Ellipsis,
 )
 

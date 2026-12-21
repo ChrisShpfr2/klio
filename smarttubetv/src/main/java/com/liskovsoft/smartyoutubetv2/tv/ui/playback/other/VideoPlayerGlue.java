@@ -239,6 +239,13 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         onActionClicked(action);
     }
 
+    private Runnable mOnLive;
+
+    /** Klio: what Live does (the fragment seeks the player to the live edge). */
+    public void setKlioLiveHandler(Runnable onLive) {
+        mOnLive = onLive;
+    }
+
     public void setKlioHandlers(Runnable onUpNext, Runnable onMore) {
         mOnUpNext = onUpNext;
         mOnMore = onMore;
@@ -412,8 +419,9 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
             rewind();
             handled = true;
         } else if (action == mLiveAction) {
-            // Klio: to the live edge (a few seconds behind it, so it doesn't stall).
-            if (getDuration() > 0) getPlayerAdapter().seekTo(Math.max(0, getDuration() - 3_000));
+            // Klio: to the live edge.
+            if (mOnLive != null) mOnLive.run();
+            else if (getDuration() > 0) getPlayerAdapter().seekTo(Math.max(0, getDuration() - 3_000));
             handled = true;
         } else if (action == mFastForwardAction) {
             fastForward();

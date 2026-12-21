@@ -1,5 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.lumen
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +64,15 @@ fun ChannelPage(style: CardStyle) {
     val shelves = s.feed("ch:$id") { LumenData.channel(id) }
     val sorted = s.feed("chs:$id") { LumenData.channelSorted(id) }
 
+    // The channel's uploads as SmartTube's own channel screen loads them: newest first, with every further page (YouTube's
+    // "Latest" sorting stops after a couple of dozen). Latest uses it; the sorting is the fallback.
+    val uploadsFeed = s.feed("chu:$id") { LumenData.playlist(ctx, Video().apply { channelId = id }) }
+    val uploadsRow = uploadsFeed.rows.value.firstOrNull()?.takeIf { r -> r.videos.any { it.videoId != null } }
+    val latestKey = if (uploadsRow != null) "chu:$id" else "chs:$id"
+    val latestRow = uploadsRow ?: sorted.rows.value.firstOrNull()
+
     val shelfVideos = shelves.rows.value.flatMap { it.videos }
-    val latest = (sorted.rows.value.firstOrNull()?.videos ?: shelves.rows.value.firstOrNull { r -> r.videos.any { !it.isShorts && it.videoId != null } }?.videos).orEmpty()
+    val latest = (latestRow?.videos ?: shelves.rows.value.firstOrNull { r -> r.videos.any { !it.isShorts && it.videoId != null } }?.videos).orEmpty()
         .filter { it.videoId != null && !it.isShorts }
         // Newest first (YouTube's "Latest" already is; the shelf fallback may not be).
         .let { l -> if (l.all { LumenRecs.hasAge(it) }) l.sortedBy { LumenRecs.hoursAgo(it) } else l }
@@ -87,7 +96,12 @@ fun ChannelPage(style: CardStyle) {
         }
     }.ifEmpty { listOf(ChannelTab.HOME) }
     var tab by remember(id) { mutableStateOf(ChannelTab.LATEST) }
-    val shown = if (tab in tabs) tab else tabs.first()
+    var query by remember(id) { mutableStateOf("") }
+    var editing by remember(id) { mutableStateOf(false) }
+    val picked = if (tab in tabs) tab else tabs.first()
+    // The filter searches videos: on Featured (shelves) it searches Latest — moving right through the tabs to the
+    // filter passes Featured on the way.
+    val shown = if (query.isNotBlank() && picked == ChannelTab.HOME && ChannelTab.LATEST in tabs) ChannelTab.LATEST else picked
 
     Column(Modifier.fillMaxSize()) {
         // Header: a wide picture from the channel, darkened, with the channel's picture, name and stats over it.
@@ -110,10 +124,20 @@ fun ChannelPage(style: CardStyle) {
                 Pill("Subscribe & more", false, icon = LumenIcons.Bell) { LumenData.menu(ctx, ch) }
             }
         }
-        // Tabs.
+        // Tabs, then the filter (searches the whole channel: with a filter, every page of the tab is loaded).
         val current = remember { FocusRequester() }
-        Row(Modifier.padding(start = Space.page, top = 6.dp, bottom = 12.dp).loopFocus(false).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            tabs.forEach { tb -> Pill(tb.label, shown == tb, if (shown == tb) Modifier.focusRequester(current) else Modifier, onFocusSelect = shown != tb) { tab = tb } }
+        Row(Modifier.padding(start = Space.page, top = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The filter is part of the tab row (◀ ▶ reach it; the row goes round).
+            Row(Modifier.loopFocus(false).menuEnter(current), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                tabs.forEach { tb -> Pill(tb.label, shown == tb, if (shown == tb) Modifier.focusRequester(current) else Modifier, onFocusSelect = shown != tb) { tab = tb } }
+                if (!editing) {
+                    Spacer(Modifier.width(8.dp))
+                    Pill(if (query.isBlank()) "Filter" else "Filter: $query", query.isNotBlank(), icon = LumenIcons.Filter) { editing = true }
+                    if (query.isNotBlank()) Pill("Clear", false) { query = "" }
+                }
+            }
+            // The text field sits outside the tab row (whose focus always goes back to the tab you're on).
+            if (editing) { Spacer(Modifier.width(18.dp)); FilterField(query, onDone = { query = it; editing = false }) }
         }
         Box(Modifier.weight(1f)) {
             when {
@@ -131,13 +155,24 @@ fun ChannelPage(style: CardStyle) {
                 }
                 else -> {
                     val (videos, key, row) = when (shown) {
-                        ChannelTab.LATEST -> Triple(latest, "chs:$id", sorted.rows.value.firstOrNull())
+                        ChannelTab.LATEST -> Triple(latest, latestKey, latestRow)
                         ChannelTab.POPULAR -> Triple(popular, "chs:$id", sorted.rows.value.getOrNull(1))
                         ChannelTab.SHORTS -> Triple(shorts, null, null)
                         ChannelTab.LIVE -> Triple(live, null, null)
                         else -> Triple(playlists, null, null)
                     }
-                    ChannelGrid(videos, style, shown == ChannelTab.SHORTS) { if (key != null && row != null) s.more(key, row) }
+                    // A filter goes through all of the tab's videos: its pages keep loading until YouTube has no more.
+                    val q = query.trim().lowercase()
+                    val complete = key == null || row == null || row.group == null || s.hasEnded(key, row)
+                    if (q.isNotEmpty() && !complete && key != null && row != null) LaunchedEffect(q, row.videos.size) { s.more(key, row) }
+                    val matching = if (q.isEmpty()) videos else videos.filter { v -> channelVideoTitle(v).lowercase().contains(q) }
+                    Column {
+                        if (q.isNotEmpty()) T(
+                            (if (complete) "${matching.size} of ${videos.size} videos match" else "Searching the whole channel… ${videos.size} videos so far, ${matching.size} match"),
+                            14.sp, t.textDim, modifier = Modifier.padding(start = Space.page, bottom = 10.dp),
+                        )
+                        ChannelGrid(matching, style, shown == ChannelTab.SHORTS, row?.videos?.size ?: 0) { if (key != null && row != null) s.more(key, row) }
+                    }
                 }
             }
         }
@@ -174,7 +209,7 @@ private fun StatChips(subscribers: String?, uploads: List<Video>) {
 }
 
 @Composable
-private fun ChannelGrid(videos: List<Video>, style: CardStyle, shorts: Boolean, more: () -> Unit) {
+private fun ChannelGrid(videos: List<Video>, style: CardStyle, shorts: Boolean, loaded: Int, more: () -> Unit) {
     val s = LocalState.current
     val grid = rememberLazyGridState()
     val cols = if (shorts) 6 else 4
@@ -187,12 +222,51 @@ private fun ChannelGrid(videos: List<Video>, style: CardStyle, shorts: Boolean, 
         contentPadding = PaddingValues(start = Space.page, end = Space.page, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        if (videos.isEmpty()) item(span = { GridItemSpan(cols) }) { Empty("Nothing here") }
+        if (videos.isEmpty()) item(span = { GridItemSpan(cols) }) {
+            Empty("Nothing here")
+            // An empty (filtered) list still loads on, page by page.
+            LaunchedEffect(loaded) { more() }
+        }
         items(videos.size, key = { i -> (videos[i].videoId ?: videos[i].playlistId ?: "") + i }) { i ->
-            if (i >= videos.size - 8) LaunchedEffect(videos.size) { more() }
+            // Keyed on how many the channel's page has (not how many show): a page of Shorts or repeats still
+            // asks for the next one, so scrolling goes all the way back to the channel's first video.
+            if (i >= videos.size - 8) LaunchedEffect(videos.size, loaded) { more() }
             val v = videos[i]
             val m = if (i == 0) Modifier.focusRequester(first) else Modifier
             if (shorts || v.isShorts) ShortCard(v, 190.dp, onFocus = { s.focused = it }, modifier = m) else VideoCard(v, 260.dp, style, m, onFocus = { s.focused = it }, showMeta = true)
         }
+    }
+}
+
+private fun channelVideoTitle(v: Video) = runCatching { v.getTitleFull() }.getOrNull() ?: v.title ?: ""
+
+/** The filter's text field (the TV's keyboard); Done, Back, Up or Down finishes it. */
+@Composable
+private fun FilterField(value: String, onDone: (String) -> Unit) {
+    val t = LocalLumen.current
+    var text by remember { mutableStateOf(value) }
+    val field = remember { FocusRequester() }
+    fun done() = onDone(text.trim())
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val back: () -> Boolean = { done(); true }
+        BackStack.push(back)
+        onDispose { BackStack.remove(back) }
+    }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { field.requestFocus() } }
+    Box(
+        Modifier.width(360.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.28f)).border(3.dp, t.focusBrush, CircleShape)
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+    ) {
+        if (text.isEmpty()) T("Words in the title", 15.sp, t.textDim)
+        androidx.compose.foundation.text.BasicTextField(
+            text, { text = it }, singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = t.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { done() }, onNext = { done() }, onSearch = { done() }, onGo = { done() }),
+            modifier = Modifier.fillMaxWidth().focusRequester(field).onPreviewKeyEvent { k ->
+                val c = k.nativeKeyEvent.keyCode
+                if (c == android.view.KeyEvent.KEYCODE_DPAD_DOWN || c == android.view.KeyEvent.KEYCODE_DPAD_UP) { if (k.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) done(); true } else false
+            },
+        )
     }
 }

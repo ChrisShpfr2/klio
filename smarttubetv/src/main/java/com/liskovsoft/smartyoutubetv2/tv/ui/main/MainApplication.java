@@ -60,6 +60,8 @@ public class MainApplication extends MultiDexApplication implements Configuratio
 
         // Klio phone build: its own screens and the phone player, from src/klioMobile (not in the TV build).
         com.liskovsoft.smartyoutubetv2.tv.lumen.KlioMobileHooks.init(this);
+        // Klio in the language picked in Settings (English or German).
+        com.liskovsoft.smartyoutubetv2.tv.lumen.KlioLang.init(this);
 
         // ByeByeDPI fix
         // https://android-review.googlesource.com/c/platform/external/conscrypt/+/89408/

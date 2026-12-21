@@ -268,6 +268,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     }
     
     public void release() {
+        mStallHandler.removeCallbacks(mStallCheck);
         mTrackSelectorManager.release();
         mMediaSourceFactory.release();
         releasePlayer();
@@ -406,8 +407,39 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         mEventListener.onEngineError(error.type, error.rendererIndex, nested);
     }
 
+    // Klio: YouTube's newer streams sometimes never report "ended": the player sits in buffering at (or past) the end
+    // with a black screen and a spinner, so the end of the video (next video, or back to the app) never happens.
+    // While buffering near the end of a normal (not live) video, two checks 2 s apart treat it as ended.
+    private final android.os.Handler mStallHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int mStallHits;
+    private final Runnable mStallCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (mPlayer == null || mIsEnded || mEventListener == null) return;
+            if (mPlayer.getPlaybackState() != Player.STATE_BUFFERING || !mPlayer.getPlayWhenReady()) { mStallHits = 0; return; }
+            long duration = getDurationMs();
+            long position = getPositionMs();
+            boolean nearEnd = duration > 0 && !mPlayer.isCurrentWindowDynamic() && position >= duration - 1500;
+            mStallHits = nearEnd ? mStallHits + 1 : 0;
+            if (mStallHits >= 2) {
+                Log.d(TAG, "Stalled at the end (%s of %s ms): treated as ended", position, duration);
+                mStallHits = 0;
+                mIsEnded = true;
+                mEventListener.onPlayEnd();
+                return;
+            }
+            mStallHandler.postDelayed(this, 2_000);
+        }
+    };
+
     @Override
     public void onPlayerStateChanged(boolean playWhenReady, int playbackState) {
+        mStallHandler.removeCallbacks(mStallCheck);
+        if (Player.STATE_BUFFERING == playbackState && playWhenReady) {
+            mStallHits = 0;
+            mStallHandler.postDelayed(mStallCheck, 2_000);
+        }
+
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "onPlayerStateChanged: " + TrackSelectorUtil.stateToString(playbackState));
         }

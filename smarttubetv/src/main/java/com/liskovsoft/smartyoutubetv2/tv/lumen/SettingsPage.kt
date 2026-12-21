@@ -428,6 +428,9 @@ private fun LazyListScope.lookSection() {
     item {
         val c = LocalConfig.current
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Heading("LANGUAGE")
+            val ctx = LocalContext.current
+            ChoiceRow("Language", "Klio's own screens (video titles stay as YouTube has them)", KlioLanguage.values(), KlioLang.language) { KlioLang.set(ctx, it) }
             Heading("COLOR")
             ChoiceRow("Accent color", "Buttons, focus rings, progress bars", Accent.values(), c.accent) { c.accent = it; c.save() }
             ChoiceRow("Background", "Behind every page", BackgroundStyle.values(), c.background) { c.background = it; c.save() }

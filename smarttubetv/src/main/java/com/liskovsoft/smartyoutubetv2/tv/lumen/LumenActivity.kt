@@ -230,6 +230,10 @@ class LumenActivity : ComponentActivity() {
                         "ac3" -> d.setFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.AUDIO_51_AC3)
                         "default" -> d.setFormat(d.defaultAudioFormat)
                     }
+                    // --es lang de|en, --es page SETTINGS|HISTORY…, --es channel <channel id>
+                    i.getStringExtra("lang")?.let { code -> KlioLanguage.values().firstOrNull { it.code == code }?.let { KlioLang.set(c, it) } }
+                    i.getStringExtra("page")?.let { p -> runCatching { state.go(Page.valueOf(p)) } }
+                    i.getStringExtra("channel")?.let { id -> state.openChannel(Video().apply { channelId = id }) }
                     android.util.Log.w("KlioTest", "audio=${d.getFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.TYPE_AUDIO)} video=${d.getFormat(com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.TYPE_VIDEO)} lang=${d.audioLanguage}")
                 }
             }, android.content.IntentFilter("app.lumentv.tv.PLAYER_TEST"), "android.permission.DUMP", null, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)

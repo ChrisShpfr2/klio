@@ -576,6 +576,12 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         mPlayerGlue.setControlsOverlayAutoHideEnabled(false); // don't show controls on some player events like play/pause/end
         // Klio: Up next shows the suggestions under the video; ⋯ opens the More panel.
         mPlayerGlue.setKlioHandlers(() -> showSuggestions(true), () -> { if (mMore != null) mMore.show(); });
+        // Klio: Live goes to the live edge (ExoPlayer's default position for a live window), playing.
+        mPlayerGlue.setKlioLiveHandler(() -> {
+            if (mPlayer == null) return;
+            mPlayer.seekToDefaultPosition();
+            mPlayer.setPlayWhenReady(true);
+        });
         StoryboardSeekDataProvider.setSeekProvider(mPlayerGlue);
         hideControlsOverlay(true); // fix player ui not synced correctly
 
@@ -918,6 +924,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         // Lumen TV: every video that plays goes into Lumen's own watch history.
         com.liskovsoft.smartyoutubetv2.tv.lumen.LumenHistory.add(getContext(), video);
+        // Klio: the subtitles picked in the quick settings, on every new video (until they're turned off there).
+        if (getContext() != null && video != null) com.liskovsoft.smartyoutubetv2.tv.lumen.Quick.INSTANCE.applyOnNewVideo(getContext(), video.videoId);
 
         if (mPlayerGlue != null && video != null) {
             // Preserve player formatting
@@ -1476,8 +1484,6 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             if (videoId == null || !videoId.equals(mSidePeekVideoId)) {
                 mSidePeekVideoId = videoId;
                 mSidePeek.setVideos(group.getVideos());
-                // The subtitles picked in the quick settings, on every new video.
-                if (getContext() != null) com.liskovsoft.smartyoutubetv2.tv.lumen.Quick.INSTANCE.applyOnNewVideo(getContext());
             }
         }
 
